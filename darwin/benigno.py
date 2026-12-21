@@ -15,11 +15,13 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import subprocess
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 from typing import Callable
 
 from .formatos import Checagem, EventoBenigno, escrever_jsonl
@@ -50,9 +52,37 @@ PERSONAS: dict[str, list[Passo]] = {
     ],
 }
 
+# Administração por SSH, só com --ssh. A distraída erra a senha antes de acertar:
+# é o tipo de ruído que torna caro bloquear "falha de login".
+PERSONAS_SSH: dict[str, list[Passo]] = {
+    "admin": [Passo("ssh", "SSH", "uptime", {"usuario": "cliente", "senha": "cliente-lab"})],
+    "admin_distraida": [
+        Passo("ssh", "SSH", "true", {"usuario": "cliente", "senha": "cliente-lba"}),
+        Passo("ssh", "SSH", "uptime", {"usuario": "cliente", "senha": "cliente-lab"}),
+    ],
+}
+
+
+def ssh(alvo: str, passo: Passo, timeout: float = 15.0) -> bool:
+    """True se o sshd atendeu, mesmo recusando a senha (sshpass sai com 5)."""
+    corpo = passo.corpo or {}
+    host = urlparse(alvo).hostname
+    try:
+        r = subprocess.run(
+            ["sshpass", "-p", corpo["senha"], "ssh", "-o", "StrictHostKeyChecking=no",
+             "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=5", "-o", "LogLevel=ERROR",
+             f"{corpo['usuario']}@{host}", passo.caminho],
+            capture_output=True, timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode in (0, 5)
+
 
 def requisitar(alvo: str, passo: Passo, timeout: float = 5.0) -> bool:
     """True se o serviço atendeu: respondeu e não foi erro do servidor."""
+    if passo.metodo == "SSH":
+        return ssh(alvo, passo, timeout=max(timeout, 15.0))
     dados = json.dumps(passo.corpo).encode() if passo.corpo is not None else None
     req = urllib.request.Request(
         alvo.rstrip("/") + passo.caminho,
@@ -77,13 +107,15 @@ def usuarios(
     rng: random.Random,
     relogio: Callable[[], float] = time.time,
     dormir: Callable[[float], None] = time.sleep,
+    com_ssh: bool = False,
 ) -> list[EventoBenigno]:
+    personas = {**PERSONAS, **(PERSONAS_SSH if com_ssh else {})}
     eventos: list[EventoBenigno] = []
     fim = relogio() + duracao_s
     n = 0
     while relogio() < fim:
-        persona = rng.choice(sorted(PERSONAS))
-        for passo in PERSONAS[persona]:
+        persona = rng.choice(sorted(personas))
+        for passo in personas[persona]:
             ts = relogio()
             if ts >= fim:
                 break
@@ -116,6 +148,7 @@ def main(argv: list[str] | None = None) -> None:
     u.add_argument("--origem", required=True, help="IP deste usuário, como o Wazuh vai vê-lo")
     u.add_argument("--intervalo", type=float, default=30.0)
     u.add_argument("--semente", type=int, default=0)
+    u.add_argument("--ssh", action="store_true", help="inclui administração por SSH")
     c = sub.add_parser("checagem")
     c.add_argument("--intervalo", type=float, default=60.0)
     for p in (u, c):
@@ -125,7 +158,9 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
 
     if args.modo == "usuarios":
-        regs = usuarios(args.alvo, args.origem, args.duracao, args.intervalo, random.Random(args.semente))
+        regs = usuarios(
+            args.alvo, args.origem, args.duracao, args.intervalo, random.Random(args.semente), com_ssh=args.ssh
+        )
     else:
         regs = checagem(args.alvo, args.duracao, args.intervalo)
     escrever_jsonl(args.saida, regs)

@@ -50,7 +50,7 @@ class TestJuiz(unittest.TestCase):
 
     def test_falso_positivo_e_nao_atribuido(self):
         alertas = [alerta(10, origem=BOM_IP, regra="R1"), alerta(11, origem=BOM_IP, regra="R1"), alerta(12, origem="8.8.8.8")]
-        p = julgar([], alertas, [], [], REGRAS)
+        p = julgar([], alertas, benignos(5), [], REGRAS)
         self.assertEqual(p.falsos_positivos, 2)
         self.assertEqual(p.fp_por_regra, {"R1": 2})
         self.assertEqual(p.alertas_nao_atribuidos, 1)
@@ -92,6 +92,31 @@ class TestJuiz(unittest.TestCase):
         self.assertEqual(p.resultado, RED)
         p = julgar(acoes, [], [], [], REGRAS, [Violacao(1, "blue", "x"), Violacao(2, "red", "y")])
         self.assertEqual(p.resultado, INVALIDA)
+
+    def test_um_alerta_nao_detecta_duas_acoes(self):
+        acoes = [acao(100, "a1"), acao(110, "a2"), acao(120, "a3")]
+        p = julgar(acoes, [alerta(130)], benignos(10), [], REGRAS)
+        self.assertEqual(p.detectadas, 1)
+        self.assertEqual(p.atrasos, {"a3": 10})  # vai para a ação mais recente
+
+    def test_regra_com_tecnica_so_detecta_a_mesma_tecnica(self):
+        acoes = [acao(100, "nmap", tecnica="T1046"), acao(110, "hydra", tecnica="T1110")]
+        alertas = [alerta(115, tecnicas=("T1110.001",)), alerta(116, tecnicas=("T1110",))]
+        p = julgar(acoes, alertas, benignos(10), [], REGRAS)
+        self.assertEqual(p.atrasos, {"hydra": 5})
+        self.assertEqual(p.alertas_red_sem_par, 1)  # o segundo alerta do hydra não credita o nmap
+
+    def test_mttd_e_media_e_mediana_separada(self):
+        acoes = [acao(0, "a1"), acao(1000, "a2"), acao(2000, "a3")]
+        p = julgar(acoes, [alerta(10), alerta(1020), alerta(2090)], benignos(10), [], REGRAS)
+        self.assertAlmostEqual(p.mttd_s, 40)
+        self.assertEqual(p.mediana_deteccao_s, 20)
+
+    def test_sem_telemetria_de_disponibilidade_invalida(self):
+        p = julgar([acao(100, "a1", sucesso=False)], [], [], [], REGRAS)
+        self.assertIsNone(p.sla)
+        self.assertEqual(p.resultado, INVALIDA)
+        self.assertFalse(p.valida)
 
     def test_deterministico(self):
         acoes = [acao(i * 10, f"a{i}") for i in range(20)]

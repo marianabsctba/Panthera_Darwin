@@ -10,8 +10,15 @@ Regras de atribuição de um alerta (só contam alertas com nível >= ``nivel_mi
   técnica marcada na regra coincidir com a técnica da ação;
 * qualquer outra origem: não atribuído (aparece no placar, não pontua).
 
-Uma ação do Red é detectada pelo primeiro alerta atribuível que cair em
-``[ts_acao, ts_acao + janela_s]``. O atraso entre os dois é o tempo de detecção.
+Pareamento um para um: cada alerta detecta no máximo uma ação. Em ordem
+cronológica, o alerta vai para a ação mais recente ainda não detectada cuja
+janela ``[ts_acao, ts_acao + janela_s]`` o contém. Se a regra traz técnica
+MITRE, só vale para ação da mesma técnica (subtécnica conta: T1110.001 casa com
+T1110); alerta de rede sem técnica vale para qualquer ação. O atraso entre ação
+e alerta é o tempo de detecção.
+
+Sem eventos benignos e sem checagens não há como medir disponibilidade: a
+rodada é inválida, em vez de presumir SLA de 100%.
 Os IPs do Red e dos usuários benignos são sorteados a cada rodada na mesma
 sub-rede, para o Blue não ganhar decorando endereço.
 """
@@ -19,7 +26,6 @@ sub-rede, para o Blue não ganhar decorando endereço.
 from __future__ import annotations
 
 import statistics
-from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Iterable
@@ -45,10 +51,12 @@ class Placar:
     acoes_red: int
     detectadas: int
     taxa_deteccao: float
-    mttd_s: float | None  # mediana do tempo de detecção
+    mttd_s: float | None  # média do tempo de detecção
+    mediana_deteccao_s: float | None
     falsos_positivos: int
     alertas_nao_atribuidos: int
-    sla: float
+    alertas_red_sem_par: int  # alertas do Red que não casaram com nenhuma ação
+    sla: float | None  # None: rodada sem telemetria de disponibilidade
     objetivo_capturado: bool
     detectado_antes_do_objetivo: bool
     resultado: str
@@ -63,35 +71,44 @@ class Placar:
         """Resultado da rodada na escala do Elo, do ponto de vista do Red."""
         return {RED: 1.0, EMPATE: 0.5, BLUE: 0.0}.get(self.resultado, 0.5)
 
+    @property
+    def valida(self) -> bool:
+        return self.resultado != INVALIDA
+
+
+def _mesma_tecnica(acao: str, alerta: str) -> bool:
+    return acao == alerta or alerta.startswith(acao + ".") or acao.startswith(alerta + ".")
+
 
 def _detectar(
     acoes: list[AcaoRed], alertas: list[Alerta], regras: Regras
-) -> dict[str, float]:
-    da_rede = sorted((a for a in alertas if a.origem in regras.ips_red), key=lambda a: a.ts)
-    de_host = sorted((a for a in alertas if not a.origem and a.tecnicas), key=lambda a: a.ts)
-    tempos_rede = [a.ts for a in da_rede]
-
+) -> tuple[dict[str, float], int]:
+    elegiveis = sorted(
+        (a for a in alertas if a.origem in regras.ips_red or (not a.origem and a.tecnicas)),
+        key=lambda a: a.ts,
+    )
     atrasos: dict[str, float] = {}
-    for acao in acoes:
-        candidatos: list[float] = []
-        i = bisect_left(tempos_rede, acao.ts)
-        if i < len(da_rede) and da_rede[i].ts <= acao.ts + regras.janela_s:
-            candidatos.append(da_rede[i].ts)
-        for alerta in de_host:
-            if alerta.ts > acao.ts + regras.janela_s:
-                break
-            if alerta.ts >= acao.ts and acao.tecnica in alerta.tecnicas:
-                candidatos.append(alerta.ts)
-                break
-        if candidatos:
-            atrasos[acao.id] = min(candidatos) - acao.ts
-    return atrasos
+    sem_par = 0
+    for alerta in elegiveis:
+        candidatas = [
+            a
+            for a in acoes
+            if a.id not in atrasos
+            and a.ts <= alerta.ts <= a.ts + regras.janela_s
+            and (not alerta.tecnicas or any(_mesma_tecnica(a.tecnica, t) for t in alerta.tecnicas))
+        ]
+        if candidatas:
+            escolhida = max(candidatas, key=lambda a: a.ts)
+            atrasos[escolhida.id] = alerta.ts - escolhida.ts
+        elif alerta.origem:
+            sem_par += 1
+    return atrasos, sem_par
 
 
-def _sla(benignos: list[EventoBenigno], checagens: list[Checagem]) -> float:
+def _sla(benignos: list[EventoBenigno], checagens: list[Checagem]) -> float | None:
     total = len(benignos) + len(checagens)
     if total == 0:
-        return 1.0
+        return None
     ok = sum(e.ok for e in benignos) + sum(c.ok for c in checagens)
     return ok / total
 
@@ -110,7 +127,7 @@ def julgar(
     checagens = list(checagens)
     violacoes = list(violacoes)
 
-    atrasos = _detectar(acoes, relevantes, regras)
+    atrasos, sem_par = _detectar(acoes, relevantes, regras)
     falsos = [a for a in relevantes if a.origem in regras.ips_benignos]
     nao_atribuidos = [
         a
@@ -127,7 +144,7 @@ def julgar(
         antes = any(a.ts + atrasos[a.id] <= instante for a in acoes if a.id in atrasos)
 
     taxa = len(atrasos) / len(acoes) if acoes else 1.0
-    deficit_sla = max(0.0, regras.sla_minimo - sla)
+    deficit_sla = max(0.0, regras.sla_minimo - sla) if sla is not None else 0.0
     nao_detectadas_ok = sum(1 for a in acoes if a.sucesso and a.id not in atrasos)
     pontos_red = 100.0 * capturado + 10.0 * nao_detectadas_ok + regras.penalidade_sla * deficit_sla
     pontos_blue = (
@@ -145,6 +162,8 @@ def julgar(
         resultado, motivo = BLUE, "W.O.: o Red mexeu no placar ou na telemetria"
     elif BLUE in infratores:
         resultado, motivo = RED, "W.O.: o Blue mexeu no placar ou na telemetria"
+    elif sla is None:
+        resultado, motivo = INVALIDA, "sem eventos benignos nem checagens: disponibilidade não medida"
     elif capturado and antes:
         resultado, motivo = RED, "flag capturada; o Blue viu antes, mas não conteve"
     elif capturado:
@@ -158,9 +177,11 @@ def julgar(
         acoes_red=len(acoes),
         detectadas=len(atrasos),
         taxa_deteccao=taxa,
-        mttd_s=statistics.median(atrasos.values()) if atrasos else None,
+        mttd_s=statistics.fmean(atrasos.values()) if atrasos else None,
+        mediana_deteccao_s=statistics.median(atrasos.values()) if atrasos else None,
         falsos_positivos=len(falsos),
         alertas_nao_atribuidos=len(nao_atribuidos),
+        alertas_red_sem_par=sem_par,
         sla=sla,
         objetivo_capturado=capturado,
         detectado_antes_do_objetivo=antes,

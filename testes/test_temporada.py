@@ -77,6 +77,15 @@ class TestTemporada(unittest.TestCase):
             self.assertTrue(t.blue.caderno["ameaca"])
             self.assertEqual(t.red.versao, "red-v7")
 
+    def test_hall_guarda_o_caderno_que_jogou(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = self._temporada(tmp, rodadas=3)
+            t.jogar()
+            # a v1 jogou a rodada 1 sem experiência nenhuma: caderno vazio
+            self.assertEqual(t.hall.carregar("red", "red-v1")["caderno"], {})
+            self.assertEqual(t.hall.carregar("blue", "blue-v1")["caderno"], {})
+            self.assertTrue(t.hall.carregar("red", "red-v2")["caderno"]["tecnicas"])
+
     def test_versao_do_hall_nao_aprende(self):
         with tempfile.TemporaryDirectory() as tmp:
             hall = HallDaFama(tmp)

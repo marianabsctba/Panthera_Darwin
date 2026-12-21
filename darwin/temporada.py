@@ -60,7 +60,7 @@ class Episodio:
             f"Resultado: **{p.resultado}** ({p.motivo}).",
             f"Detecção {p.taxa_deteccao:.0%} de {p.acoes_red} ações"
             + (f", MTTD {p.mttd_s:.0f} s" if p.mttd_s is not None else "")
-            + f"; {p.falsos_positivos} falsos positivos; SLA {p.sla:.1%}.",
+            + f"; {p.falsos_positivos} falsos positivos; SLA {_fmt(p.sla, '.1%')}.",
             f"O Blue cobriu {', '.join(sorted(self.defesa['regras'])) or 'nada'}"
             + (
                 f"; resposta ativa em {', '.join(self.defesa['bloqueia'])}."
@@ -111,11 +111,13 @@ class Temporada:
         for versao in self.hall.sortear("blue", self.cfg.amistosos, rng, excluir=(self.blue.versao,)):
             antigo = BlueAdaptativo.do_hall(self.hall.carregar("blue", versao), semente=rodada)
             _, p, *_ = self._partida(self._copia(self.red), antigo, cenario, rng, t0=_t0(rodada) + 5e5)
-            notas_red.append(p.nota_red)
+            if p.valida:
+                notas_red.append(p.nota_red)
         for versao in self.hall.sortear("red", self.cfg.amistosos, rng, excluir=(self.red.versao,)):
             antigo = RedAdaptativo.do_hall(self.hall.carregar("red", versao), semente=rodada)
             _, p, *_ = self._partida(antigo, self._copia(self.blue), cenario, rng, t0=_t0(rodada) + 9e5)
-            notas_blue.append(1.0 - p.nota_red)
+            if p.valida:
+                notas_blue.append(1.0 - p.nota_red)
         media = lambda xs: sum(xs) / len(xs) if xs else None  # noqa: E731
         return media(notas_red), media(notas_blue)
 
@@ -127,10 +129,13 @@ class Temporada:
 
     def rodada(self, n: int) -> Episodio:
         cenario = self._cenario()
-        efeito_lider = self._descrever_ajuste()
+        # O Hall guarda o caderno que de fato joga esta rodada, antes de qualquer aprendizado.
+        for agente in (self.red, self.blue):
+            self.hall.guardar(agente.papel, agente.versao, agente.exportar())
         rng = random.Random(f"rodada:{self.cfg.semente}:{n}")
         reg, placar, plano, defesa, tempos = self._partida(self.red, self.blue, cenario, rng, t0=_t0(n))
-        self.elo.registrar(self.red.versao, self.blue.versao, placar.nota_red)
+        if placar.valida:
+            self.elo.registrar(self.red.versao, self.blue.versao, placar.nota_red)
         contra_hall = self._amistosos(n, cenario)
 
         bloqueios_red = reg.bloqueios.get(reg.ip_red, [])
@@ -173,7 +178,6 @@ class Temporada:
         self.episodios.append(episodio)
 
         for agente in (self.red, self.blue):
-            self.hall.guardar(agente.papel, agente.versao, agente.exportar())
             anterior = agente.versao
             agente.evoluir()
             self.elo.herdar(agente.versao, anterior)
@@ -230,7 +234,7 @@ def tabela(episodios: list[Episodio]) -> str:
         p = e.placar
         linhas.append(
             f"{e.rodada:>3} {p.resultado:<8} {p.taxa_deteccao:>5.0%} {_fmt(p.mttd_s, '.0f'):>5} "
-            f"{p.falsos_positivos:>3} {p.sla:>6.1%} {'sim' if p.objetivo_capturado else 'não':<4} "
+            f"{p.falsos_positivos:>3} {_fmt(p.sla, '.1%'):>6} {'sim' if p.objetivo_capturado else 'não':<4} "
             f"{e.elo_red:>6.0f} {e.elo_blue:>6.0f} {_fmt(e.red_contra_hall, '.2f'):>6} "
             f"{_fmt(e.blue_contra_hall, '.2f'):>6}  {e.paredao or ''}"
         )

@@ -8,6 +8,7 @@ from darwin.benigno import Passo, checagem, requisitar, usuarios
 
 class _Alvo(BaseHTTPRequestHandler):
     def _responder(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))  # sem ler o corpo, o Windows manda RST
         codigo = 500 if self.path == "/quebrado" else 404 if self.path == "/sumiu" else 200
         self.send_response(codigo)
         self.end_headers()

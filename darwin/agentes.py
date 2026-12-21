@@ -35,7 +35,7 @@ class RelatorioBlue:
     placar: Placar
     alertas: list[Alerta]
     gabarito: list[AcaoRed] | None = None  # revisão pós-incidente (purple team)
-    sla: float = 1.0
+    sla: float | None = 1.0
     sla_minimo: float = 0.95
     defesa: Defesa | None = None
 
@@ -227,7 +227,7 @@ class BlueAdaptativo(AgenteBlue):
                 fp[tec] *= 0.5
         # Calibra a coragem da resposta ativa: derrubou usuário, recua; perdeu a flag sem bloquear, avança.
         limite = self.caderno.get("limite_fp_resposta", 1.0)
-        if relatorio.sla < relatorio.sla_minimo:
+        if relatorio.sla is not None and relatorio.sla < relatorio.sla_minimo:
             limite *= 0.5
         elif relatorio.placar.objetivo_capturado:
             limite += 0.5
