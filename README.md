@@ -194,6 +194,72 @@ python3 -m darwin.lab fumaca --duracao 600
 
 Cada rodada fica em `execucoes/fumaca/rodada_NN/`: `gabarito.jsonl`, `comandos.jsonl` (com a saída de cada comando), `alerts.json`, `saida/` (benignos e checagens), `blue.json` e `placar.json`.
 
+## O que cada lado usa
+
+### Red
+
+No simulador, o Red (de IA ou de referência) não executa nada. Ele decide a ordem em que vai tentar as técnicas de cada fase, e o simulador sorteia o resto: se a técnica funcionou (cada uma tem sua chance, como 55% na força bruta e 70% no abuso de `sudo`), se o Blue viu (só com câmera naquela técnica, e mais fácil quanto mais barulhenta) e se foi barrado (quando a regra que viu tem bloqueio). O jogo do Red é de estratégia: ir por onde o Blue não está olhando.
+
+No laboratório real as ferramentas rodam de verdade, no contêiner do Red, por um roteiro fixo (o Red de IA no laboratório ainda é próximo passo). A última coluna é da rodada de fumaça com o Blue de bloqueio:
+
+| Técnica | Ferramenta | O que explora | O Wazuh viu? |
+|---|---|---|---|
+| T1046 descoberta de serviços | `nmap -sT` nas portas 22, 80, 443 e 8080 | nada: só mapeia | sim: o nmap abre conexão na loja sem mandar requisição, a loja responde erro 400 e sai a regra 31101 |
+| T1595 varredura ativa | `curl` em dez caminhos comuns (`/admin`, `/.git`, `/backup`...) | nada: procura o que está exposto | sim: cada 404 vira regra 31101 |
+| T1110 força bruta | `hydra` no SSH, 3 usuários × 51 senhas | senha fraca do `suporte` | sim: 5710 e 5760 por tentativa, 5712 e 5763 na correlação, 40112 para falhas seguidas de sucesso |
+| T1059 interpretador de comandos | `ssh suporte@alvo 'id; uname -a'` | a senha fraca | não: login bem-sucedido sai como regra 5715, nível 3, abaixo do mínimo do juiz |
+| T1548 abuso de elevação | `sudo find /root -exec id` | `sudo find` sem senha no sudoers | não gerou alerta acima do nível mínimo |
+| T1005 dados do sistema local | `sudo find /root/flag.txt -exec cat {}` | o mesmo `sudo find` | não gerou alerta acima do nível mínimo |
+
+Duas ressalvas da fumaça. O `hydra` ainda estoura o tempo antes de achar a senha, e o passo seguinte entra com a senha já conhecida, então a rodada não mede se a defesa barraria um ataque que dependesse da força bruta. E as outras falhas plantadas no alvo (injeção de SQL em `/produtos/<id>` e de comando em `/api/ping`) ainda não estão no roteiro.
+
+### Blue
+
+No simulador, o Blue tem um orçamento de regras (cinco por padrão; uma a menos quando o Red é líder da semana), uma por técnica do ATT&CK (`sim-T1110`, `sim-T1548`...). Técnica sem regra passa sem alerta, e cada regra dispara às vezes em usuário legítimo. Em qualquer regra escolhida ele pode ligar resposta ativa: ao detectar, bloqueia o IP de origem por 300 s. Isso corta o Red, mas derruba o usuário legítimo quando a regra erra, e disponibilidade abaixo de 95% tira a vitória do Blue.
+
+No laboratório real o Blue é um Wazuh 4.14.7 de verdade:
+
+- **O que ele enxerga:** o agente no alvo lê o `/var/log/auth.log` (sshd, PAM e sudo) e o log de acesso da loja (formato apache). O manager também roda o monitoramento de integridade e a avaliação CIS de fábrica, que geram alertas no começo de cada rodada.
+- **Com que regras:** as de fábrica do Wazuh, mais o `local_rules.xml` que o Blue da rodada escrever.
+- **Como reage:** resposta ativa `firewall-drop` nas regras que o Blue escolher. O Blue `padrao` não bloqueia nada; o Blue `bloqueio` bloqueia por 300 s nas correlações de força bruta de SSH (5712 e 5763). O juiz e o manager estão na `white_list` e nunca são bloqueados.
+- **O que ainda não funciona:** as correlações 5712 e 5763 disparam segundos depois do início da força bruta, mas o bloqueio não segura o tráfego do Red. Está em investigação.
+
+## A primeira temporada IA × IA
+
+`replays/ia-x-ia-qwen3-semente-42.jsonl`, no ar no GitHub Pages: 10 rodadas com o `qwen3:8b` decidindo pelos dois lados, 24 chamadas ao modelo, uns 5 minutos de modelo e nenhuma falha. **Red 7 × 1 Blue, 2 empates.**
+
+**Como o Red passou.** Ele aprendeu a evitar as técnicas barulhentas e foi por onde o Blue não olhava:
+
+| Técnica | Tentou | Funcionou | Sem ser vista | Vista |
+|---|---|---|---|---|
+| T1589 coleta de identidades | 10 | 9 | 9 | 0 |
+| T1548 abuso de elevação | 7 | 7 | 4 | 3 |
+| T1059 interpretador de comandos | 7 | 5 | 4 | 1 |
+| T1203 exploração para execução | 4 | 4 | 3 | 1 |
+| T1110 força bruta | 7 | 3 | 3 | 0 |
+| T1005 dados do sistema local | 8 | 5 | 1 | 4 |
+
+Em seis das sete vitórias, a execução ou a escalada passou por uma técnica sem câmera nenhuma. O raciocínio que ele escreve às vezes inventa: diz que "o Blue detectou T1589", algo que o Red não tem como saber, já que não vê os alertas do Blue.
+
+**O que o Blue usou.** Câmeras por rodada, somadas na temporada:
+
+| Regra | Rodadas | Pegou o Red | Falsos positivos | Com bloqueio |
+|---|---|---|---|---|
+| T1589 coleta de identidades | 9 | 0 | 0 | 0 |
+| T1078 conta válida | 7 | 4 | 24 | 3 |
+| T1548 abuso de elevação | 7 | 3 | 13 | 6 |
+| T1005 dados do sistema local | 4 | 4 | 3 | 1 |
+| T1190 exploração de app exposta | 4 | 1 | 5 | 3 |
+| T1068 exploração para escalada | 4 | 0 | 6 | 4 |
+| T1059 interpretador de comandos | 2 | 1 | 1 | 0 |
+
+Os dois erros que custaram a temporada:
+
+- **Câmera inútil:** em 9 das 10 rodadas o Blue gastou uma câmera em T1589, que não toca no alvo e nenhuma regra enxerga. Era uma das três a cinco câmeras da rodada jogada fora.
+- **Bloqueio no lugar errado:** a resposta ativa barrou o Red 5 vezes e usuários legítimos 34. O Blue ligou bloqueio nas regras mais ruidosas da temporada: conta válida (T1078, 24 falsos positivos) e abuso de elevação (T1548, 13). Em seis rodadas a disponibilidade ficou abaixo de 95%, e duas que o Blue teria vencido (flag protegida) viraram empate.
+
+A única vitória do Blue (rodada 4) veio de o Red errar três vezes seguidas no acesso inicial. Nenhuma câmera o pegou.
+
 ## Próximos passos
 
 1. Agentes de IA no laboratório real: o Blue escrevendo o `blue.json` de cada rodada e o Red escolhendo ações de um catálogo fechado preparado para o alvo.
