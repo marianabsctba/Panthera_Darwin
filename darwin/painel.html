@@ -170,6 +170,26 @@
   .fala b { display: block; font-size: 11px; color: var(--ink-2); font-weight: 600; margin-bottom: 2px; }
   .fala span { color: var(--ink-1); font-style: italic; }
   .fala i { display: block; margin-top: 4px; font-size: 10px; color: var(--ink-3); font-style: normal; }
+  .relato { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px 24px; }
+  .relato h3, .tec-grade h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+  .relato h3 i, .tec-grade h3 i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .passos { list-style: none; margin: 0; padding: 0; }
+  .passos li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--grid); font-size: 13px; }
+  .passos li .ic { width: 10px; height: 10px; border-radius: 50%; display: inline-block; transform: translateY(1px); }
+  .passos li .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .passos li .nome small { color: var(--ink-3); margin-left: 4px; }
+  .passos li .est { color: var(--ink-2); font-size: 12px; text-align: right; max-width: 260px; }
+  .ic.limpo { background: var(--red-team); }
+  .ic.visto { background: var(--blue-team); }
+  .ic.falhou { background: transparent; box-shadow: inset 0 0 0 1.5px var(--neutro); }
+  .ic.barrado { background: var(--blue-team); border-radius: 2px !important; }
+  .ic.cega { background: transparent; box-shadow: inset 0 0 0 1.5px var(--neutro); border-radius: 2px !important; }
+  .ic.fp { background: var(--neutro); border-radius: 2px !important; }
+  .veredito { grid-column: 1 / -1; margin: 4px 0 0; padding: 10px 12px; border-radius: 8px; background: #16161a; border: 1px solid var(--ring); font-size: 13px; line-height: 1.5; }
+  .veredito b { background: var(--metal-texto); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tec-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px 24px; }
+  .tec-grade > div { overflow-x: auto; }
+  .tec-grade td:first-child { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
   .assinatura { grid-column: 1 / -1; padding: 8px 0 16px; color: var(--ink-3); font-size: 11px; text-align: center; }
   .assinatura b { display: block; background: var(--metal-texto); -webkit-background-clip: text; background-clip: text; color: transparent;
                   font-family: "Mr De Haviland", cursive; font-size: 26px; font-weight: 400; line-height: 1.1; }
@@ -206,6 +226,18 @@
     <h2 id="casa-titulo">A Casa</h2>
     <p class="nota">Cada cômodo é uma fase do ataque. A pantera é o Red; as câmeras são as regras do Blue (com o quadradinho, bloqueiam). Lá embaixo, os usuários legítimos da loja.</p>
     <div class="casa" id="casa"><div class="vazio">Esperando a primeira rodada entrar na casa.</div></div>
+  </section>
+
+  <section class="card full">
+    <h2 id="relato-titulo">Como foi a rodada</h2>
+    <p class="nota">O caminho do Red passo a passo e o que cada câmera do Blue fez com ele.</p>
+    <div id="relato"><div class="vazio">Esperando a primeira rodada.</div></div>
+  </section>
+
+  <section class="card full">
+    <h2>As técnicas da temporada</h2>
+    <p class="nota">Somando as rodadas até aqui: o que o Red usou e passou sem ser visto, e o que cada câmera do Blue rendeu.</p>
+    <div id="tecnicas"><div class="vazio">Aparece quando a primeira rodada termina.</div></div>
   </section>
 
   <section class="card full">
@@ -272,6 +304,10 @@ const TECNICAS = {
   T1548: "abuso de elevação", T1005: "dados do sistema local", T1041: "exfiltração",
 };
 const FASES = ["recon", "acesso_inicial", "execucao", "escalada", "objetivo"];
+const NOME_FASE = { recon: "reconhecimento", acesso_inicial: "acesso inicial", execucao: "execução", escalada: "escalada", objetivo: "objetivo" };
+// "objetivo" marca a tentativa da fase final; a flag só cai quando ela também funciona (como no juiz)
+const pegou = (a) => a.objetivo && a.sucesso;
+const INVISIVEL = { T1589: "essa técnica não toca o alvo" };
 const COMODOS = [["Portaria", "reconhecimento"], ["Sala", "acesso inicial"], ["Cozinha", "execução"], ["Quarto do Líder", "escalada"], ["Cofre", "a flag"]];
 const FASE_DA_TECNICA = { T1595: 0, T1046: 0, T1589: 0, T1110: 1, T1190: 1, T1078: 1, T1059: 2, T1203: 2, T1068: 3, T1548: 3, T1005: 4, T1041: 4 };
 const CAMERA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11a2 2 0 0 1 2 2v1.5l4-2.5v8l-4-2.5V15a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/></svg>';
@@ -302,10 +338,10 @@ const aoVivo = (ev) => (REPLAY ? TOCADOR.tocando && !TOCADOR.pulando : ev.relogi
 const casaEl = () => document.getElementById("casa");
 
 function estadoCasa(r) {
-  const ok = r.acoes.filter((a) => a.sucesso || a.objetivo);
+  const ok = r.acoes.filter((a) => a.sucesso);
   let comodo = 0;
   for (const a of ok) comodo = Math.max(comodo, Math.min(4, FASES.indexOf(a.fase) + 1));
-  const flag = r.acoes.some((a) => a.objetivo);
+  const flag = r.acoes.some(pegou);
   if (flag) comodo = 4;
   const agora = Math.max(0, ...r.acoes.map((a) => a.t), ...r.alertas.map((a) => a.t), ...(r.bloqueios || []).map((b) => b.t));
   const ativo = (papel, ip) => (r.bloqueios || []).some((b) => b.papel === papel && (!ip || b.origem === ip) && b.t <= agora && agora < b.t + b.duracao_s);
@@ -423,7 +459,7 @@ function efeito(ev) {
   const token = document.getElementById("token");
   if (ev.tipo === "acao") {
     pop(token, `${ev.tecnica} ${TECNICAS[ev.tecnica] || ""}`, "balao", -34);
-    if (ev.objetivo) { pop(token, "PEGOU A FLAG!", "vermelho", -64); confete(document.querySelector(".trofeu") || token); }
+    if (pegou(ev)) { pop(token, "PEGOU A FLAG!", "vermelho", -64); confete(document.querySelector(".trofeu") || token); }
     else sacudir(token, ev.sucesso ? "pulo" : "tremor");
   } else if (ev.tipo === "alerta") {
     if (ev.papel === "red") {
@@ -462,7 +498,7 @@ function receber(ev) {
     }
     case "acao": {
       rodada(ev.rodada).acoes.push(ev);
-      narrar(ev.rodada, `Red tenta ${tec(ev.tecnica)}: ${ev.objetivo ? "PEGOU A FLAG" : ev.sucesso ? "funcionou" : "falhou"}.`, "var(--red-team)");
+      narrar(ev.rodada, `Red tenta ${tec(ev.tecnica)}: ${pegou(ev) ? "PEGOU A FLAG" : ev.sucesso ? "funcionou" : "falhou"}.`, "var(--red-team)");
       break;
     }
     case "alerta": {
@@ -533,13 +569,13 @@ function linhaDoTempo() {
     else s += `<circle cx="${ax}" cy="${yW + 16}" r="2.5" fill="var(--neutro-claro)" data-dica="${dica}"/>`;
   }
   r.acoes.forEach((a, i) => {
-    const ax = x(a.t), rr = a.objetivo ? 9 : 7;
-    const dica = esc(`${tec(a.tecnica)}\nfase: ${a.fase}\n${a.objetivo ? "flag capturada" : a.sucesso ? "funcionou" : "falhou"} · ${Math.round(a.t)} s` +
+    const ax = x(a.t), rr = pegou(a) ? 9 : 7;
+    const dica = esc(`${tec(a.tecnica)}\nfase: ${a.fase}\n${pegou(a) ? "flag capturada" : a.sucesso ? "funcionou" : "falhou"} · ${Math.round(a.t)} s` +
       (atrasos[a.id] != null ? `\ndetectada em ${Math.round(atrasos[a.id])} s` : r.placar ? "\nnão detectada" : ""));
-    s += a.sucesso || a.objetivo
+    s += a.sucesso
       ? `<circle cx="${ax}" cy="${yR}" r="${rr}" fill="var(--red-team)" stroke="var(--surface-1)" stroke-width="2" data-dica="${dica}"/>`
       : `<circle cx="${ax}" cy="${yR}" r="${rr - 1}" fill="var(--surface-1)" stroke="var(--red-team)" stroke-width="2" data-dica="${dica}"/>`;
-    if (a.objetivo) s += `<text x="${ax}" y="${yR - 30}" text-anchor="middle" class="forte">flag</text>`;
+    if (pegou(a)) s += `<text x="${ax}" y="${yR - 30}" text-anchor="middle" class="forte">flag</text>`;
     s += `<text x="${ax}" y="${yR - 14 - (i % 2) * 12}" text-anchor="middle">${esc(a.tecnica)}</text>`;
   });
   el.innerHTML = s + "</svg>";
@@ -626,6 +662,124 @@ function hall() {
     s += `<rect x="${x(r.n) - banda / 2}" y="${mt}" width="${banda}" height="${H - mt - mb}" fill="transparent" data-dica="${d}"/>`;
   }
   el.innerHTML = s + "</svg>";
+}
+
+// ---------- como foi a rodada ----------
+const mesma = (a, b) => a === b || a.split(".")[0] === b.split(".")[0];
+const lista = (xs) => xs.length <= 1 ? (xs[0] || "") : xs.slice(0, -1).join(", ") + " e " + xs[xs.length - 1];
+const minutos = (t) => t >= 60 ? `${Math.floor(t / 60)} min` : `${Math.round(t)} s`;
+
+function passosRed(r) {
+  const regras = new Set(r.inicio?.defesa?.regras || []);
+  const fabrica = regras.has("fábrica");
+  const atrasos = r.placar?.atrasos || {};
+  const blRed = (r.bloqueios || []).filter((b) => b.papel === "red");
+  return r.acoes.map((a) => {
+    const barrado = !a.sucesso && blRed.some((b) => a.t >= b.t && a.t < b.t + b.duracao_s);
+    const visto = r.placar ? a.id in atrasos
+      : r.alertas.some((al) => al.papel === "red" && al.t >= a.t && (al.tecnicas || []).some((t) => mesma(t, a.tecnica)));
+    const camera = fabrica || regras.has(a.tecnica);
+    let cls, estado;
+    if (barrado) { cls = "barrado"; estado = "barrado: IP bloqueado"; }
+    else if (!a.sucesso) { cls = "falhou"; estado = "falhou"; }
+    else if (visto) { cls = "visto"; estado = "passou, mas foi visto" + (atrasos[a.id] != null ? ` em ${minutos(atrasos[a.id])}` : ""); }
+    else { cls = "limpo"; estado = camera ? "passou: a câmera não pegou" : "passou: sem câmera"; }
+    if (pegou(a)) estado += " · pegou a flag";
+    return { a, cls, estado, camera };
+  });
+}
+
+function camerasBlue(r) {
+  const d = r.inicio?.defesa || {};
+  const bloqueia = new Set(d.bloqueia || []);
+  return (d.regras || []).map((t) => {
+    const daRegra = (al) => al.regra === "sim-" + t || (t !== "fábrica" && (al.tecnicas || []).some((x) => mesma(x, t)));
+    const pegou = t === "fábrica" ? r.alertas.filter((al) => al.papel === "red").length : r.alertas.filter((al) => al.papel === "red" && daRegra(al)).length;
+    const fp = r.placar?.fp_por_regra?.["sim-" + t] ?? r.alertas.filter((al) => al.papel === "benigno" && daRegra(al)).length;
+    const usou = r.acoes.some((a) => mesma(a.tecnica, t));
+    let cls, estado;
+    if (pegou) { cls = "visto"; estado = `pegou o Red ${pegou}×`; }
+    else if (fp) { cls = "fp"; estado = usou ? "o Red passou e ela não viu" : "o Red não passou por aqui"; }
+    else { cls = "cega"; estado = usou ? (INVISIVEL[t] ? "o Red passou, mas " + INVISIVEL[t] : "o Red passou e ela não viu") : "o Red não passou por aqui"; }
+    if (fp) estado += ` · ${fp} falso${fp > 1 ? "s" : ""} positivo${fp > 1 ? "s" : ""}`;
+    return { t, cls, estado, bloqueia: bloqueia.has(t) };
+  });
+}
+
+function veredito(r, passos) {
+  const p = r.placar;
+  if (!p) return "";
+  const limpos = [...new Set(passos.filter((x) => x.cls === "limpo").map((x) => x.a.tecnica))];
+  const semCamera = [...new Set(passos.filter((x) => x.cls === "limpo" && !x.camera).map((x) => x.a.tecnica))];
+  const vistos = [...new Set(passos.filter((x) => x.cls === "visto").map((x) => x.a.tecnica))];
+  const blRed = (r.bloqueios || []).filter((b) => b.papel === "red");
+  const blBom = (r.bloqueios || []).filter((b) => b.papel === "benigno").length;
+  const frases = [];
+  if (p.objetivo_capturado) {
+    frases.push(`<b>Como o Red passou:</b> ${limpos.length ? `${lista(limpos)} ${limpos.length > 1 ? "passaram" : "passou"} sem ser ${limpos.length > 1 ? "vistas" : "vista"}` : "foi visto, mas seguiu em frente"}`
+      + (!semCamera.length ? ""
+        : semCamera.length === limpos.length ? (limpos.length > 1 ? ": nenhuma delas tinha câmera" : ": não tinha câmera")
+        : `; ${lista(semCamera)} nem ${semCamera.length > 1 ? "tinham" : "tinha"} câmera`) + ".");
+    const cegas = (r.inicio?.defesa?.regras || []).filter((t) => INVISIVEL[t]);
+    if (cegas.length) frases.push(`O Blue gastou câmera em ${lista(cegas)}, que não aparece no alvo.`);
+    if (vistos.length) frases.push(blRed.length ? `O Blue viu ${lista(vistos)} e bloqueou, mas o bloqueio não pegou a tempo.` : `O Blue viu ${lista(vistos)}, mas não tinha bloqueio ligado nessa regra para conter.`);
+  } else {
+    const falhas = [...new Set(passos.filter((x) => x.cls === "falhou").map((x) => x.a.tecnica))];
+    const fases = r.acoes.filter((a) => a.sucesso).map((a) => a.fase);
+    const ultima = fases.length ? fases[fases.length - 1] : null;
+    frases.push(`<b>Como o Blue segurou:</b> ` + (blRed.length
+      ? `bloqueou o IP do Red ${blRed.length > 1 ? blRed.length + " vezes" : ""} (a partir de ${minutos(blRed[0].t)})`
+      : "o Red se esgotou nas próprias tentativas") + (falhas.length ? `; falharam ${lista(falhas)}` : "") + (ultima ? `. O Red não passou ${ultima === "objetivo" ? "do objetivo" : "da fase de " + NOME_FASE[ultima]}.` : ". O Red não passou da primeira fase."));
+  }
+  if (blBom) frases.push(`A resposta ativa barrou usuários legítimos ${blBom}×` + (p.sla != null && p.sla < 0.95 ? `, e a disponibilidade caiu para ${pct(p.sla, 1)}: por isso o Blue não venceu.` : "."));
+  return frases.join(" ");
+}
+
+function relato() {
+  const el = document.getElementById("relato");
+  const r = S.atual != null ? S.rodadas.get(S.atual) : null;
+  if (!r || !r.inicio) return;
+  document.getElementById("relato-titulo").textContent = `Como foi a rodada ${r.n}` + (r.placar ? ` · ${RESULTADO[r.placar.resultado] || r.placar.resultado}` : "");
+  const passos = passosRed(r), cams = camerasBlue(r);
+  const linha = (cls, nome, sub, estado) => `<li><span class="ic ${cls}"></span><span class="nome">${esc(nome)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="est">${esc(estado)}</span></li>`;
+  let h = '<div class="relato"><div><h3><i style="background:var(--red-team)"></i>O caminho do Red</h3><ul class="passos">';
+  h += passos.length ? passos.map((x) => linha(x.cls, tec(x.a.tecnica), NOME_FASE[x.a.fase] || x.a.fase, x.estado)).join("") : '<li><span></span><span class="nome">ainda não agiu</span><span></span></li>';
+  h += '</ul></div><div><h3><i style="background:var(--blue-team)"></i>As câmeras do Blue</h3><ul class="passos">';
+  h += cams.map((c) => linha(c.cls, c.t === "fábrica" ? "Regras de fábrica do Wazuh" : tec(c.t), c.bloqueia ? "com bloqueio" : "", c.estado)).join("");
+  h += "</ul></div>";
+  const v = veredito(r, passos);
+  if (v) h += `<p class="veredito">${v}</p>`;
+  h += "</div>";
+  if (el.innerHTML !== h) el.innerHTML = h;
+}
+
+// ---------- as técnicas da temporada ----------
+function tecnicasTemporada() {
+  const el = document.getElementById("tecnicas");
+  const js = S.ordem.map((n) => S.rodadas.get(n)).filter((r) => r.placar && r.inicio);
+  if (!js.length) return;
+  const red = {}, blue = {};
+  for (const r of js) {
+    for (const x of passosRed(r)) {
+      const o = (red[x.a.tecnica] ||= { usos: 0, ok: 0, limpo: 0, visto: 0 });
+      o.usos++; if (x.a.sucesso) o.ok++; if (x.cls === "limpo") o.limpo++; if (x.cls === "visto") o.visto++;
+    }
+    for (const c of camerasBlue(r)) {
+      const o = (blue[c.t] ||= { rodadas: 0, pegou: 0, fp: 0, bloqueio: 0 });
+      o.rodadas++; if (c.bloqueia) o.bloqueio++;
+      const m = c.estado.match(/pegou o Red (\d+)/); if (m) o.pegou += +m[1];
+      const f = c.estado.match(/(\d+) falsos? positivos?/); if (f) o.fp += +f[1];
+    }
+  }
+  const linhasRed = Object.entries(red).sort((a, b) => b[1].limpo - a[1].limpo || b[1].ok - a[1].ok)
+    .map(([t, o]) => `<tr><td>${esc(tec(t))}</td><td>${o.usos}</td><td>${o.ok}</td><td>${o.limpo}</td><td>${o.visto}</td></tr>`).join("");
+  const linhasBlue = Object.entries(blue).sort((a, b) => b[1].rodadas - a[1].rodadas || b[1].pegou - a[1].pegou)
+    .map(([t, o]) => `<tr><td>${esc(t === "fábrica" ? "Regras de fábrica" : tec(t))}</td><td>${o.rodadas}</td><td>${o.pegou}</td><td>${o.fp}</td><td>${o.bloqueio}</td></tr>`).join("");
+  const h = `<div class="tec-grade">
+    <div><h3><i style="background:var(--red-team)"></i>Red: o que usou</h3><table><thead><tr><th>Técnica</th><th>Tentou</th><th>Funcionou</th><th>Sem ser vista</th><th>Vista</th></tr></thead><tbody>${linhasRed}</tbody></table></div>
+    <div><h3><i style="background:var(--blue-team)"></i>Blue: o que cada câmera rendeu</h3><table><thead><tr><th>Regra</th><th>Rodadas</th><th>Pegou o Red</th><th>Falsos pos.</th><th>Bloqueio</th></tr></thead><tbody>${linhasBlue}</tbody></table></div>
+  </div>`;
+  if (el.innerHTML !== h) el.innerHTML = h;
 }
 
 // ---------- resultados ----------
@@ -716,7 +870,7 @@ function tabela() {
 
 function desenhar() {
   document.getElementById("modo").textContent = S.modo === "laboratorio" ? "· laboratório real" : S.modo === "simulado" ? "· temporada simulada" : "";
-  tiles(); atualizarCasa(); linhaDoTempo(); elo(); resultados(); hall();
+  tiles(); atualizarCasa(); relato(); tecnicasTemporada(); linhaDoTempo(); elo(); resultados(); hall();
   barras("m-det", "taxa_deteccao", (v) => pct(v));
   barras("m-mttd", "mttd_s", (v) => num(v) + " s");
   barras("m-fp", "falsos_positivos", (v) => num(v));
@@ -765,6 +919,7 @@ function irPara(indice) {
   TOCADOR.i = 0;
   while (TOCADOR.i < indice) receber(TOCADOR.eventos[TOCADOR.i++]);
   TOCADOR.pulando = false;
+  atualizarControles();
   tocarProximo();
 }
 
