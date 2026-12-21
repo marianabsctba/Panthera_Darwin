@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import http.cookiejar
 import random
 import subprocess
 import time
@@ -79,7 +80,13 @@ def ssh(alvo: str, passo: Passo, timeout: float = 15.0) -> bool:
     return r.returncode in (0, 5)
 
 
-def requisitar(alvo: str, passo: Passo, timeout: float = 5.0) -> bool:
+def navegador() -> urllib.request.OpenerDirector:
+    """Uma visita: guarda o cookie de sessão entre os passos, como um navegador de verdade."""
+    return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+
+def requisitar(alvo: str, passo: Passo, timeout: float = 5.0,
+               abridor: urllib.request.OpenerDirector | None = None) -> bool:
     """True se o serviço atendeu: respondeu e não foi erro do servidor."""
     if passo.metodo == "SSH":
         return ssh(alvo, passo, timeout=max(timeout, 15.0))
@@ -91,7 +98,7 @@ def requisitar(alvo: str, passo: Passo, timeout: float = 5.0) -> bool:
         headers={"Content-Type": "application/json", "User-Agent": "panthera-darwin-benigno/0.1"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with (abridor or navegador()).open(req, timeout=timeout) as resp:
             return resp.status < 500
     except urllib.error.HTTPError as erro:
         return erro.code < 500  # 404 ou 401 é resposta; 5xx é serviço fora
@@ -115,12 +122,13 @@ def usuarios(
     n = 0
     while relogio() < fim:
         persona = rng.choice(sorted(personas))
+        visita = navegador()
         for passo in personas[persona]:
             ts = relogio()
             if ts >= fim:
                 break
             n += 1
-            ok = requisitar(alvo, passo)
+            ok = requisitar(alvo, passo, abridor=visita)
             eventos.append(EventoBenigno(ts=ts, id=f"{origem}-{n:05d}", tipo=f"{persona}:{passo.tipo}", origem=origem, ok=ok))
             dormir(rng.uniform(0.5, 1.5) * intervalo_s)
     return eventos
