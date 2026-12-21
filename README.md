@@ -25,6 +25,20 @@ Laboratório isolado em que dois agentes de IA se enfrentam: um no **Red Team**,
 | Adaptação | variação de desempenho contra o Hall da Fama, rodada a rodada |
 | Ranking geral | Elo por versão de agente |
 
+### Elo e Hall da Fama
+
+No painel e na tabela, **Elo R** é a nota do Red e **Elo B** a do Blue, no mesmo sistema de ranking do xadrez:
+
+- os dois começam com 1500;
+- depois de cada rodada válida, quem vence ganha pontos e quem perde cede os mesmos pontos; no empate, cada um leva meio ponto de resultado;
+- o quanto se ganha depende da expectativa (K = 32): vencer de igual para igual rende 16 pontos, vencer quem está acima rende mais, vencer quem está abaixo rende pouco;
+- rodada inválida não mexe no Elo;
+- cada versão nova do agente (`red-v2`, `red-v3`...) herda a nota da anterior, então a linha do Elo conta a evolução do time na temporada.
+
+Na temporada IA × IA, o Red venceu a primeira rodada de igual para igual e foi de 1500 para 1516, com o Blue caindo para 1484. Na rodada 4 o Blue venceu estando atrás e subiu 20 pontos, mais que os 16 de um confronto equilibrado. A temporada terminou em 1564 × 1436: pela fórmula, uma diferença de 128 pontos dá ao Red uns 68% de chance de vencer o confronto seguinte.
+
+O placar conta vitórias; o Elo mede força relativa e quanto cada lado está aprendendo. Se o Blue passa a ganhar de um Red forte, a linha dele sobe rápido. O desempenho **contra o Hall da Fama** completa a leitura: a versão atual joga amistosos contra versões antigas do rival, que não aprendem nem contam no Elo. Subir ali é evolução de verdade; vencer só o rival da vez pode ser adaptação passageira.
+
 ## Dinâmica do reality
 
 - **Líder da semana:** quem vence a rodada escolhe uma mudança no ambiente (novo serviço, nova vulnerabilidade, menos orçamento de tokens para o rival).
