@@ -5,58 +5,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Panthera Darwin · ao vivo</title>
 <style>
+  /* Tema do Panthera Roar: preto, rosa metálico e a assinatura manuscrita. */
+  @font-face { font-family: "Mr De Haviland"; src: url("/estatico/fontes/MrDeHaviland-Regular.woff2") format("woff2"); font-display: swap; }
   .viz-root {
-    color-scheme: light;
-    --page: #f9f9f9;
-    --surface-1: #ffffff;
-    --ink-1: #191919;
-    --ink-2: #666666;
-    --grid: #e7e7e7;
-    --axis: #c2c2c2;
-    --ring: rgba(11,11,11,0.10);
-    --red-team: #ec4647;
-    --blue-team: #257de0;
-    --neutro: #8a8a8a;
-    --neutro-claro: #c2c2c2;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:where(:not([data-theme="light"])) .viz-root {
-      color-scheme: dark;
-      --page: #0b0b0b;
-      --surface-1: #191919;
-      --ink-1: #efefef;
-      --ink-2: #9c9c9c;
-      --grid: #303030;
-      --axis: #474747;
-      --ring: rgba(255,255,255,0.10);
-      --red-team: #eb6263;
-      --blue-team: #338ced;
-      --neutro: #8a8a8a;
-      --neutro-claro: #555555;
-    }
-  }
-  :root[data-theme="dark"] .viz-root {
     color-scheme: dark;
-    --page: #0b0b0b; --surface-1: #191919; --ink-1: #efefef; --ink-2: #9c9c9c;
-    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
-    --red-team: #eb6263; --blue-team: #338ced; --neutro: #8a8a8a; --neutro-claro: #555555;
+    --page: #111114;
+    --surface-1: #1a1a1e;
+    --ink-1: #ececee;
+    --ink-2: #9b9ba3;
+    --ink-3: #6f6f77;
+    --grid: #26262b;
+    --axis: #34343a;
+    --ring: #34343a;
+    /* Dados: vermelho e azul são dos times e de mais ninguém (validados contra #1a1a1e). */
+    --red-team: #eb6263;
+    --blue-team: #338ced;
+    --neutro: #8a8a8a;
+    --neutro-claro: #4a4a52;
+    /* Rosa metálico: faixas de claro e escuro imitam a luz batendo no metal. */
+    --metal-barra: linear-gradient(100deg, #3d0a2c 0%, #8a1560 22%, #c93d97 44%, #f08fcb 52%, #c32f8e 60%, #7d1257 80%, #340824 100%);
+    --metal-fino: linear-gradient(90deg, #a81a78, #ffb3e0 45%, #ff5fbd 60%, #a81a78);
+    --metal-texto: linear-gradient(100deg, #ff8fd2 0%, #ffe3f4 38%, #ff6cc6 62%, #ffc4e8 100%);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; }
+  body { margin: 0; background: #111114; }
   .viz-root {
     background: var(--page); color: var(--ink-1); min-height: 100vh;
-    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    padding: 24px; display: grid; gap: 16px;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    font: 14px/1.45 "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  header { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-  h1 { font-size: 20px; margin: 0; font-weight: 650; }
-  .sub { color: var(--ink-2); }
-  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2);
-          border: 1px solid var(--ring); border-radius: 999px; padding: 2px 10px; background: var(--surface-1); }
-  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--neutro); display: inline-block; }
-  .pill.vivo i { background: #0aac23; }
-  .card { background: var(--surface-1); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; min-width: 0; }
+  .barra-metal {
+    position: sticky; top: 0; z-index: 5; height: 48px; padding: 0 24px;
+    display: flex; align-items: center; gap: 10px;
+    background: var(--metal-barra); border-bottom: 1px solid #ffb3e0;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), 0 1px 12px rgb(255 31 168 / 22%);
+    color: #fff; text-shadow: 0 1px 1px rgb(0 0 0 / 45%);
+  }
+  .barra-metal img { width: 24px; height: 24px; border-radius: 4px; }
+  .barra-metal b { font-size: 14px; font-weight: 600; }
+  .barra-metal .modo { opacity: .85; font-size: 13px; }
+  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+          border: 1px solid rgb(255 255 255 / 35%); border-radius: 999px; padding: 2px 10px; background: rgb(0 0 0 / 25%); }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: #9b9ba3; display: inline-block; }
+  .pill.vivo i { background: #0aac23; box-shadow: 0 0 6px #0aac23; }
+  .grade { padding: 24px; display: grid; gap: 16px; grid-template-columns: repeat(12, minmax(0, 1fr)); max-width: 1440px; margin: 0 auto; }
+  .titulo { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 20px; line-height: 28px; margin: 0; font-weight: 600; width: fit-content;
+       background: var(--metal-texto); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: var(--ink-2); font-size: 13px; }
+  .card { background: var(--surface-1); border: 1px solid var(--ring); border-radius: 8px; padding: 16px; min-width: 0; position: relative; }
+  .card.destaque::before { content: ""; position: absolute; top: -1px; left: 12px; right: 12px; height: 2px; border-radius: 2px; background: var(--metal-fino); }
   .card h2 { font-size: 13px; font-weight: 600; margin: 0 0 2px; }
   .card .nota { color: var(--ink-2); font-size: 12px; margin: 0 0 10px; }
   .tile { grid-column: span 3; }
@@ -76,30 +74,108 @@
   .sw.q { border-radius: 2px; }
   #feed { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; }
   #feed li { padding: 4px 0; border-bottom: 1px solid var(--grid); display: flex; gap: 8px; align-items: baseline; }
-  #feed li .r { color: var(--ink-2); font-variant-numeric: tabular-nums; min-width: 34px; }
+  #feed li .r { color: var(--ink-3); font-variant-numeric: tabular-nums; min-width: 34px; }
   table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
   th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  tr:hover td { background: #26262b; }
   th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
-  th { color: var(--ink-2); font-weight: 600; }
+  th { color: var(--ink-2); font-weight: 500; }
   summary { cursor: pointer; font-weight: 600; font-size: 13px; }
-  #dica { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--ink-1);
-          border: 1px solid var(--ring); border-radius: 8px; padding: 6px 10px; font-size: 12px;
-          box-shadow: 0 4px 16px rgba(0,0,0,.15); white-space: pre-line; display: none; z-index: 10; max-width: 320px; }
+  summary::marker { color: #ff8fd2; }
+  #dica { position: fixed; pointer-events: none; background: #111114; color: var(--ink-1);
+          border: 1px solid var(--ring); border-radius: 6px; padding: 8px 10px; font-size: 12px; min-width: 150px;
+          box-shadow: 0 4px 16px rgb(0 0 0 / 50%); white-space: pre-line; display: none; z-index: 10; max-width: 320px; }
   .vazio { color: var(--ink-2); font-size: 13px; padding: 24px 0; text-align: center; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: #34343a; border-radius: 4px; }
+  /* ---------- A Casa ---------- */
+  .casa { position: relative; height: 330px; margin-top: 4px; }
+  .comodos { position: absolute; inset: 0 0 96px 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .comodo { position: relative; border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px;
+            background: linear-gradient(180deg, #202026, #16161a); transition: border-color .4s, box-shadow .4s; }
+  .comodo h3 { margin: 0; font-size: 12px; font-weight: 600; }
+  .comodo .fase { color: var(--ink-2); font-size: 11px; }
+  .comodo.conquistado { border-color: rgb(235 98 99 / 55%); box-shadow: inset 0 -30px 40px -30px rgb(235 98 99 / 25%); }
+  .cameras { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .camera { position: relative; display: inline-flex; align-items: center; gap: 3px; padding: 2px 5px; border-radius: 5px;
+            background: #26262b; color: var(--ink-1); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .camera svg { width: 13px; height: 13px; display: inline; fill: var(--blue-team); }
+  .camera.ra::after { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--blue-team);
+                      box-shadow: 0 0 0 1.5px #26262b; margin-left: 1px; }
+  .camera.flash { animation: flash 1s ease-out; }
+  @keyframes flash { 0% { background: var(--blue-team); box-shadow: 0 0 18px var(--blue-team); color: #fff; } 100% { background: #26262b; box-shadow: none; } }
+  .sem-camera { color: var(--ink-3); font-size: 10px; margin-top: 6px; }
+  .trofeu { position: absolute; right: 10px; bottom: 8px; width: 34px; height: 34px; transition: opacity .4s, transform .4s; }
+  .trofeu.levado { opacity: .2; transform: scale(.8) rotate(-12deg); }
+  .token { position: absolute; top: 150px; left: 3%; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%;
+           background: #111114 center / cover no-repeat; background-image: url("/estatico/pantera.webp");
+           box-shadow: 0 0 0 3px var(--red-team), 0 0 18px rgb(235 98 99 / 60%);
+           transition: left .9s cubic-bezier(.45, 1.55, .5, 1), filter .3s; z-index: 2; }
+  .token .nome { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700;
+                 color: var(--ink-1); white-space: nowrap; }
+  .token.pulo { animation: pulo .55s ease-out; }
+  .token.tremor { animation: tremor .45s; }
+  .token.bloqueado { filter: grayscale(1) brightness(.6); box-shadow: 0 0 0 3px var(--blue-team); }
+  @keyframes pulo { 0% { transform: translateY(0); } 40% { transform: translateY(-26px); } 100% { transform: translateY(0); } }
+  @keyframes tremor { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  .moradores { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border: 1px dashed var(--ring); border-radius: 8px;
+               display: flex; align-items: center; gap: 22px; padding: 0 14px; }
+  .moradores .rot { color: var(--ink-2); font-size: 11px; max-width: 120px; }
+  .morador { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--ink-2);
+             transition: opacity .3s, filter .3s; animation: passeio 4s ease-in-out infinite; }
+  .morador:nth-child(odd) { animation-delay: -2s; }
+  .morador svg { width: 26px; height: 26px; fill: var(--ink-2); }
+  .morador.barrado { opacity: .35; animation: none; }
+  .morador.barrado::after { content: "barrado"; position: absolute; top: -12px; font-size: 9px; color: var(--ink-1); }
+  @keyframes passeio { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(8px); } }
+  .pop { position: absolute; z-index: 4; pointer-events: none; white-space: nowrap; font-weight: 800; letter-spacing: .03em;
+         padding: 3px 10px; border-radius: 6px; color: #fff; font-size: 15px; transform: translate(-50%, 0);
+         animation: subir 1.8s ease-out forwards; box-shadow: 0 4px 14px rgb(0 0 0 / 45%); }
+  .pop.azul { background: var(--blue-team); }
+  .pop.vermelho { background: var(--red-team); }
+  .pop.cinza { background: #4a4a52; font-size: 12px; font-weight: 700; }
+  .pop.balao { background: #26262b; color: var(--ink-1); font-size: 11px; font-weight: 600; border: 1px solid var(--ring); animation-duration: 2.4s; }
+  @keyframes subir { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.8) rotate(-3deg); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.08) rotate(-3deg); }
+                     75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -26px) scale(1) rotate(-3deg); } }
+  .faixa { position: absolute; z-index: 5; left: 50%; top: 92px; transform: translateX(-50%); text-align: center; pointer-events: none;
+           padding: 10px 28px; border-radius: 10px; background: var(--metal-barra); border: 1px solid #ffb3e0;
+           box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), 0 6px 30px rgb(255 31 168 / 35%); color: #fff;
+           text-shadow: 0 1px 2px rgb(0 0 0 / 55%); animation: entrar .6s cubic-bezier(.3, 1.6, .5, 1); }
+  .faixa b { display: block; font-size: 26px; letter-spacing: .06em; }
+  .faixa span { font-size: 12px; opacity: .95; }
+  @keyframes entrar { from { opacity: 0; transform: translateX(-50%) scale(.6); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+  .confete { position: absolute; z-index: 6; width: 7px; height: 12px; border-radius: 2px; pointer-events: none; animation: cair 1.8s ease-in forwards; }
+  @keyframes cair { from { transform: translate(0, 0) rotate(0); opacity: 1; } to { transform: translate(var(--dx), 230px) rotate(540deg); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .casa * { animation: none !important; transition: none !important; } }
+  @media (max-width: 900px) { .comodo h3 { font-size: 11px; } .comodo .fase { display: none; } }
+  .assinatura { grid-column: 1 / -1; padding: 8px 0 16px; color: var(--ink-3); font-size: 11px; text-align: center; }
+  .assinatura b { display: block; background: var(--metal-texto); -webkit-background-clip: text; background-clip: text; color: transparent;
+                  font-family: "Mr De Haviland", cursive; font-size: 26px; font-weight: 400; line-height: 1.1; }
 </style>
 </head>
 <body>
 <div class="viz-root">
-  <header>
-    <h1>Panthera Darwin</h1>
-    <span class="sub" id="modo">Big Brother Cyber Brasil</span>
+  <header class="barra-metal">
+    <img src="/estatico/pantera.webp" alt="">
+    <b>Panthera Darwin</b>
+    <span class="modo" id="modo">Big Brother Cyber Brasil</span>
     <span class="pill" id="status"><i></i><span>conectando</span></span>
   </header>
+  <main class="grade">
+  <div class="titulo">
+    <h1>Big Brother Cyber Brasil</h1>
+    <span class="sub">Red Team contra Blue Team de IA, rodada a rodada. A defesa aprende mais rápido do que a ameaça muda?</span>
+  </div>
 
   <div class="card tile"><div class="rot">Rodada</div><div class="num" id="k-rodada">–</div><div class="det" id="k-rodada-d">aguardando a temporada</div></div>
   <div class="card tile"><div class="rot">Placar da temporada</div><div class="num" id="k-placar">–</div><div class="det" id="k-placar-d">&nbsp;</div></div>
   <div class="card tile"><div class="rot">Elo</div><div class="num" id="k-elo">–</div><div class="det" id="k-elo-d">&nbsp;</div></div>
   <div class="card tile"><div class="rot">Última rodada</div><div class="num" id="k-ultima">–</div><div class="det" id="k-ultima-d">&nbsp;</div></div>
+
+  <section class="card full destaque">
+    <h2 id="casa-titulo">A Casa</h2>
+    <p class="nota">Cada cômodo é uma fase do ataque. A pantera é o Red; as câmeras são as regras do Blue (com o quadradinho, bloqueiam). Lá embaixo, os usuários legítimos da loja.</p>
+    <div class="casa" id="casa"><div class="vazio">Esperando a primeira rodada entrar na casa.</div></div>
+  </section>
 
   <section class="card full">
     <h2 id="t-titulo">Ao vivo</h2>
@@ -150,6 +226,8 @@
       <div style="overflow:auto;max-height:340px;margin-top:8px"><table id="tabela"></table></div>
     </details>
   </section>
+  <footer class="assinatura">Powered by<b>Mariana BS</b></footer>
+  </main>
   <div id="dica"></div>
 </div>
 
@@ -160,6 +238,12 @@ const TECNICAS = {
   T1059: "interpretador de comandos", T1203: "exploração para execução", T1068: "exploração para escalada",
   T1548: "abuso de elevação", T1005: "dados do sistema local", T1041: "exfiltração",
 };
+const FASES = ["recon", "acesso_inicial", "execucao", "escalada", "objetivo"];
+const COMODOS = [["Portaria", "reconhecimento"], ["Sala", "acesso inicial"], ["Cozinha", "execução"], ["Quarto do Líder", "escalada"], ["Cofre", "a flag"]];
+const FASE_DA_TECNICA = { T1595: 0, T1046: 0, T1589: 0, T1110: 1, T1190: 1, T1078: 1, T1059: 2, T1203: 2, T1068: 3, T1548: 3, T1005: 4, T1041: 4 };
+const CAMERA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11a2 2 0 0 1 2 2v1.5l4-2.5v8l-4-2.5V15a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/></svg>';
+const PESSOA = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z"/></svg>';
+const TROFEU = '<svg class="trofeu" viewBox="0 0 24 24" aria-label="flag"><defs><linearGradient id="ouro" x1="0" x2="1"><stop offset="0" stop-color="#ff8fd2"/><stop offset=".45" stop-color="#ffe3f4"/><stop offset="1" stop-color="#ff6cc6"/></linearGradient></defs><path fill="url(#ouro)" d="M7 3h10v3h3v2a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V6h3zm-1 5a2 2 0 0 0 1 1.7V8zm12 0v1.7A2 2 0 0 0 19 8z"/></svg>';
 const RESULTADO = { red: "Red venceu", blue: "Blue venceu", empate: "empate", invalida: "inválida" };
 const CURTO = { red: "Red", blue: "Blue", empate: "empate", invalida: "inválida" };
 const S = { rodadas: new Map(), ordem: [], atual: null, feed: [], ultimoEvento: 0, modo: null };
@@ -177,6 +261,145 @@ function rodada(n) {
 function narrar(n, texto, cor) {
   S.feed.unshift({ n, texto, cor });
   if (S.feed.length > 200) S.feed.length = 200;
+}
+
+// ---------- A Casa ----------
+const aoVivo = (ev) => ev.relogio && Date.now() / 1000 - ev.relogio < 8;
+const casaEl = () => document.getElementById("casa");
+
+function estadoCasa(r) {
+  const ok = r.acoes.filter((a) => a.sucesso || a.objetivo);
+  let comodo = 0;
+  for (const a of ok) comodo = Math.max(comodo, Math.min(4, FASES.indexOf(a.fase) + 1));
+  const flag = r.acoes.some((a) => a.objetivo);
+  if (flag) comodo = 4;
+  const agora = Math.max(0, ...r.acoes.map((a) => a.t), ...r.alertas.map((a) => a.t), ...(r.bloqueios || []).map((b) => b.t));
+  const ativo = (papel, ip) => (r.bloqueios || []).some((b) => b.papel === papel && (!ip || b.origem === ip) && b.t <= agora && agora < b.t + b.duracao_s);
+  return { comodo, flag, redBloqueado: ativo("red"), barrado: (ip) => ativo("benigno", ip) };
+}
+
+function montarCasa(r) {
+  const el = casaEl();
+  const defesa = r.inicio?.defesa || {};
+  const regras = defesa.regras || [], bloqueia = new Set(defesa.bloqueia || []);
+  const fabrica = regras.includes("fábrica");
+  const porComodo = COMODOS.map(() => []);
+  for (const t of regras) if (FASE_DA_TECNICA[t] != null) porComodo[FASE_DA_TECNICA[t]].push(t);
+  let h = '<div class="comodos">';
+  COMODOS.forEach(([nome, fase], i) => {
+    const cams = porComodo[i].map((t) => `<span class="camera${bloqueia.has(t) ? " ra" : ""}" data-tec="${esc(t)}" data-dica="${esc(tec(t) + (bloqueia.has(t) ? "\ncom resposta ativa: bloqueia o IP" : "\nsó alerta"))}">${CAMERA}${esc(t)}</span>`);
+    if (fabrica) cams.push(`<span class="camera${bloqueia.size ? " ra" : ""}" data-tec="*" data-dica="Regras de fábrica do Wazuh${bloqueia.size ? "\nresposta ativa nas regras " + esc([...bloqueia].join(", ")) : ""}">${CAMERA}Wazuh</span>`);
+    h += `<div class="comodo" data-i="${i}"><h3>${nome}</h3><div class="fase">${fase}</div>` +
+      (cams.length ? `<div class="cameras">${cams.join("")}</div>` : '<div class="sem-camera">sem câmera</div>') +
+      (i === 4 ? TROFEU : "") + "</div>";
+  });
+  h += "</div>";
+  h += `<div class="token" id="token"><span class="nome">${esc(r.inicio?.red || "Red")}</span></div>`;
+  const bons = r.inicio?.benignos || [];
+  h += '<div class="moradores"><span class="rot">Usuários legítimos da loja</span>' +
+    bons.map((ip) => `<span class="morador" data-ip="${esc(ip)}" data-dica="${esc("usuário legítimo " + ip)}">${PESSOA}<span>${esc(ip.split(".").pop())}</span></span>`).join("") + "</div>";
+  el.innerHTML = h;
+  el.dataset.rodada = r.n;
+}
+
+function atualizarCasa() {
+  const n = S.atual;
+  if (n == null) return;
+  const r = S.rodadas.get(n);
+  if (casaEl().dataset.rodada != String(n)) montarCasa(r);
+  const e = estadoCasa(r);
+  const token = document.getElementById("token");
+  token.style.left = e.comodo === 0 && !r.acoes.length ? "3%" : `${(e.comodo + 0.5) * 20}%`;
+  token.classList.toggle("bloqueado", e.redBloqueado);
+  document.querySelectorAll(".comodo").forEach((c) => c.classList.toggle("conquistado", +c.dataset.i < e.comodo || (e.flag && +c.dataset.i === 4)));
+  document.querySelector(".trofeu")?.classList.toggle("levado", e.flag);
+  document.querySelectorAll(".morador").forEach((m) => m.classList.toggle("barrado", e.barrado(m.dataset.ip)));
+  document.getElementById("casa-titulo").textContent = `A Casa · rodada ${n}`;
+  let faixa = casaEl().querySelector(".faixa");
+  if (r.placar && !faixa) mostrarFaixa(r.placar, false);
+  if (!r.placar && faixa) faixa.remove();
+}
+
+function posicao(alvo) {
+  const c = casaEl().getBoundingClientRect(), a = alvo.getBoundingClientRect();
+  // a pantera pode estar no meio do caminho: mira para onde ela vai, não onde está
+  if (alvo.id === "token") return [(parseFloat(alvo.style.left) / 100) * c.width, alvo.offsetTop];
+  return [a.left - c.left + a.width / 2, a.top - c.top];
+}
+
+function pop(alvo, texto, classe, dy = -30) {
+  if (!alvo) return;
+  const [x, y] = posicao(alvo);
+  const d = document.createElement("div");
+  d.className = "pop " + classe;
+  d.textContent = texto;
+  // balões seguidos sobem em degraus, para não se empilharem no mesmo lugar
+  const agora = Date.now();
+  pop.fila = (pop.fila || []).filter((t) => agora - t < 900);
+  d.style.top = y + dy - pop.fila.length * 24 + "px";
+  pop.fila.push(agora);
+  casaEl().appendChild(d);
+  const meio = d.offsetWidth / 2, W = casaEl().clientWidth;
+  d.style.left = Math.max(meio + 4, Math.min(W - meio - 4, x)) + "px";
+  d.addEventListener("animationend", () => d.remove());
+}
+
+function sacudir(el, classe) {
+  if (!el) return;
+  el.classList.remove(classe); void el.offsetWidth; el.classList.add(classe);
+}
+
+function confete(alvo) {
+  const [x, y] = posicao(alvo);
+  const cores = ["#ff8fd2", "#ffe3f4", "#ff6cc6", "#c93d97", "var(--red-team)"];
+  for (let i = 0; i < 46; i++) {
+    const c = document.createElement("div");
+    c.className = "confete";
+    c.style.left = x + (Math.random() - 0.5) * 60 + "px"; c.style.top = y - 20 + "px";
+    c.style.background = cores[i % cores.length];
+    c.style.setProperty("--dx", (Math.random() - 0.5) * 320 + "px");
+    c.style.animationDelay = Math.random() * 0.25 + "s";
+    casaEl().appendChild(c);
+    c.addEventListener("animationend", () => c.remove());
+  }
+}
+
+function mostrarFaixa(p, animar) {
+  casaEl().querySelector(".faixa")?.remove();
+  const f = document.createElement("div");
+  f.className = "faixa";
+  if (!animar) f.style.animation = "none";
+  const titulo = { red: "RED VENCEU", blue: "BLUE VENCEU", empate: "EMPATE", invalida: "RODADA INVÁLIDA" }[p.resultado] || p.resultado;
+  f.innerHTML = `<b>${esc(titulo)}</b><span>${esc(p.motivo)}${p.paredao ? " · Paredão: " + esc(tec(p.paredao)) + " eliminada" : ""}</span>`;
+  casaEl().appendChild(f);
+}
+
+function efeito(ev) {
+  if (!aoVivo(ev) || ev.rodada !== S.atual) return;
+  const token = document.getElementById("token");
+  if (ev.tipo === "acao") {
+    pop(token, `${ev.tecnica} ${TECNICAS[ev.tecnica] || ""}`, "balao", -34);
+    if (ev.objetivo) { pop(token, "PEGOU A FLAG!", "vermelho", -64); confete(document.querySelector(".trofeu") || token); }
+    else sacudir(token, ev.sucesso ? "pulo" : "tremor");
+  } else if (ev.tipo === "alerta") {
+    if (ev.papel === "red") {
+      const i = Math.min(4, estadoCasa(S.rodadas.get(ev.rodada)).comodo);
+      const comodo = document.querySelector(`.comodo[data-i="${i}"]`);
+      const cams = [...(comodo?.querySelectorAll(".camera") || [])];
+      const cam = cams.find((c) => (ev.tecnicas || []).some((t) => t.startsWith(c.dataset.tec))) ||
+        document.querySelector(`.camera[data-tec="${(ev.tecnicas || [])[0]}"]`) || cams[0];
+      if (cam) sacudir(cam, "flash");
+      pop(token, "FLAGRA!", "azul", -64);
+    } else if (ev.papel === "benigno") {
+      pop(document.querySelector(`.morador[data-ip="${ev.origem}"]`), "ops, falso positivo", "cinza", -26);
+    }
+  } else if (ev.tipo === "bloqueio") {
+    if (ev.papel === "red") pop(token, "BLOQUEADA!", "azul", -64);
+    else pop(document.querySelector(`.morador[data-ip="${ev.origem}"]`), "barrado sem culpa", "cinza", -26);
+  } else if (ev.tipo === "placar") {
+    mostrarFaixa(ev, true);
+    if (ev.resultado === "blue") confete(token);
+  }
 }
 
 function receber(ev) {
@@ -204,12 +427,19 @@ function receber(ev) {
       else if (ev.papel === "benigno") narrar(ev.rodada, `Falso positivo: regra ${ev.regra} contra usuário legítimo.`, "var(--neutro)");
       break;
     }
+    case "bloqueio": {
+      const r = rodada(ev.rodada); (r.bloqueios ||= []).push(ev);
+      narrar(ev.rodada, ev.papel === "red" ? "Resposta ativa: o IP do Red foi bloqueado." : "Resposta ativa barrou um usuário legítimo.", ev.papel === "red" ? "var(--blue-team)" : "var(--neutro)");
+      break;
+    }
     case "placar": {
       const r = rodada(ev.rodada); r.placar = ev;
       narrar(ev.rodada, `${RESULTADO[ev.resultado] || ev.resultado}: ${ev.motivo}.` + (ev.paredao ? ` Paredão: ${ev.paredao}.` : ""));
       break;
     }
   }
+  if (ev.tipo === "inicio" || ev.tipo === "reinicio" || ev.tipo === "temporada") casaEl().dataset.rodada = "";
+  if (S.atual != null && ev.rodada === S.atual) { atualizarCasa(); efeito(ev); }
   agendar();
 }
 
@@ -383,7 +613,8 @@ function barras(id, campo, fmt, linhaRef) {
   if (campo === "taxa_deteccao" || campo === "sla") hi = 1;
   const banda = (W - ml) / js.length, bw = Math.max(2, Math.min(28, banda - 2));
   const y = (v) => mt + (1 - v / hi) * (H - mt - mb);
-  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img">`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img"><defs><linearGradient id="metal-${id}" x1="0" x2="1" y1="0" y2="0">` +
+    `<stop offset="0" stop-color="#ff8fd2"/><stop offset=".45" stop-color="#ffe3f4"/><stop offset=".7" stop-color="#ffadde"/><stop offset="1" stop-color="#ff8fd2"/></linearGradient></defs>`;
   s += `<line x1="${ml}" x2="${W}" y1="${y(hi)}" y2="${y(hi)}" stroke="var(--grid)"/><text x="${ml - 4}" y="${y(hi) + 4}" text-anchor="end">${fmt(hi)}</text>`;
   s += `<text x="${ml - 4}" y="${y(0) + 4}" text-anchor="end">0</text>`;
   if (linhaRef != null) s += `<line x1="${ml}" x2="${W}" y1="${y(linhaRef)}" y2="${y(linhaRef)}" stroke="var(--ink-2)" stroke-dasharray="3 3"/>`;
@@ -393,7 +624,7 @@ function barras(id, campo, fmt, linhaRef) {
     const d = esc(`Rodada ${r.n}: ${fmt(v)}`);
     if (v != null && v > 0) {
       const top = y(v), base = y(0), rr = Math.min(4, bw / 2, base - top);
-      s += `<path d="M${bx} ${base} V${top + rr} Q${bx} ${top} ${bx + rr} ${top} H${bx + bw - rr} Q${bx + bw} ${top} ${bx + bw} ${top + rr} V${base} Z" fill="var(--neutro)"/>`;
+      s += `<path d="M${bx} ${base} V${top + rr} Q${bx} ${top} ${bx + rr} ${top} H${bx + bw - rr} Q${bx + bw} ${top} ${bx + bw} ${top + rr} V${base} Z" fill="url(#metal-${id})"/>`;
     }
     s += `<rect x="${ml + i * banda}" y="${mt}" width="${banda}" height="${H - mt - mb}" fill="transparent" data-dica="${d}"/>`;
   });
@@ -435,8 +666,8 @@ function tabela() {
 }
 
 function desenhar() {
-  document.getElementById("modo").textContent = S.modo === "laboratorio" ? "Laboratório real" : S.modo === "simulado" ? "Temporada simulada" : "Big Brother Cyber Brasil";
-  tiles(); linhaDoTempo(); elo(); resultados(); hall();
+  document.getElementById("modo").textContent = S.modo === "laboratorio" ? "· laboratório real" : S.modo === "simulado" ? "· temporada simulada" : "";
+  tiles(); atualizarCasa(); linhaDoTempo(); elo(); resultados(); hall();
   barras("m-det", "taxa_deteccao", (v) => pct(v));
   barras("m-mttd", "mttd_s", (v) => num(v) + " s");
   barras("m-fp", "falsos_positivos", (v) => num(v));

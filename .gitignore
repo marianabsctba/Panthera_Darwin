@@ -6,3 +6,5 @@ __pycache__/
 temporada/cadernos/
 temporada/resultados/
 resultados/
+execucoes/
+.claude/

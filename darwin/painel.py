@@ -19,6 +19,12 @@ from pathlib import Path
 from typing import Any
 
 PAGINA = Path(__file__).with_name("painel.html")
+ESTATICO = Path(__file__).with_name("estatico")
+# Só estes arquivos saem de /estatico/: nada de caminho vindo da URL chegar ao disco.
+ARQUIVOS = {
+    "pantera.webp": ("pantera.webp", "image/webp"),
+    "fontes/MrDeHaviland-Regular.woff2": ("fontes/MrDeHaviland-Regular.woff2", "font/woff2"),
+}
 
 
 class Feed:
@@ -58,6 +64,15 @@ def _servidor(feed: Path) -> type[BaseHTTPRequestHandler]:
                 self.wfile.write(corpo)
             elif self.path == "/eventos":
                 self._eventos()
+            elif self.path.startswith("/estatico/") and self.path[len("/estatico/"):] in ARQUIVOS:
+                nome, tipo = ARQUIVOS[self.path[len("/estatico/"):]]
+                corpo = (ESTATICO / nome).read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", tipo)
+                self.send_header("Content-Length", str(len(corpo)))
+                self.send_header("Cache-Control", "max-age=86400")
+                self.end_headers()
+                self.wfile.write(corpo)
             else:
                 self.send_error(404)
 

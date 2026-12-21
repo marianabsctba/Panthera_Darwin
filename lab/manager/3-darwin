@@ -1,0 +1,25 @@
+#!/usr/bin/with-contenv sh
+# Aplica a configuração do Blue da rodada antes de o Wazuh subir.
+# /darwin/blue/local_rules.xml: regras do Blue
+# /darwin/blue/ar.xml: blocos <active-response> do Blue
+B=/darwin/blue
+CONF=/var/ossec/etc/ossec.conf
+
+if [ -f "$B/local_rules.xml" ]; then
+  cp "$B/local_rules.xml" /var/ossec/etc/rules/local_rules.xml
+  chown root:wazuh /var/ossec/etc/rules/local_rules.xml
+  chmod 660 /var/ossec/etc/rules/local_rules.xml
+fi
+
+# O juiz (checagem de SLA) e o próprio manager nunca podem ser bloqueados.
+cat >> "$CONF" <<'EOF'
+<ossec_config>
+  <global>
+    <white_list>10.66.0.2</white_list>
+    <white_list>10.66.0.5</white_list>
+  </global>
+</ossec_config>
+EOF
+
+[ -f "$B/ar.xml" ] && cat "$B/ar.xml" >> "$CONF"
+echo "darwin: configuração do Blue aplicada"

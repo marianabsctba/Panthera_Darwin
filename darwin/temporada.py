@@ -196,10 +196,10 @@ class Temporada:
         """Manda a rodada para o painel, comprimindo a hora simulada em ``ritmo_s`` segundos."""
         t0 = _t0(ep.rodada)
         self.feed.emitir("inicio", rodada=ep.rodada, red=ep.red, blue=ep.blue, defesa=ep.defesa,
-                         duracao_s=cenario.duracao_s)
+                         duracao_s=cenario.duracao_s, benignos=sorted(reg.regras.ips_benignos))
         eventos = [(a.ts, "acao", a) for a in reg.acoes] + [
             (a.ts, "alerta", a) for a in reg.alertas if a.nivel >= reg.regras.nivel_minimo
-        ]
+        ] + [(inicio, "bloqueio", (ip, fim - inicio)) for ip, faixas in reg.bloqueios.items() for inicio, fim in faixas]
         eventos.sort(key=lambda e: e[0])
         escala = self.cfg.ritmo_s / cenario.duracao_s if self.cfg.ritmo_s else 0.0
         anterior = t0
@@ -207,14 +207,19 @@ class Temporada:
             if escala:
                 time.sleep(max(0.0, ts - anterior) * escala)
             anterior = ts
-            if tipo == "acao":
+            if tipo == "bloqueio":
+                ip, duracao = item
+                papel = "red" if ip in reg.regras.ips_red else "benigno"
+                self.feed.emitir("bloqueio", rodada=ep.rodada, t=ts - t0, papel=papel, origem=ip, duracao_s=duracao)
+            elif tipo == "acao":
                 self.feed.emitir("acao", rodada=ep.rodada, t=ts - t0, id=item.id, tecnica=item.tecnica,
                                  fase=item.fase, sucesso=item.sucesso, objetivo=item.objetivo)
             else:
                 papel = ("red" if item.origem in reg.regras.ips_red
                          else "benigno" if item.origem in reg.regras.ips_benignos else "outro")
                 self.feed.emitir("alerta", rodada=ep.rodada, t=ts - t0, regra=item.regra, nivel=item.nivel,
-                                 papel=papel, descricao=item.descricao)
+                                 papel=papel, descricao=item.descricao, origem=item.origem,
+                                 tecnicas=list(item.tecnicas))
         if escala:
             time.sleep(max(0.0, t0 + cenario.duracao_s - anterior) * escala)
         self.feed.emitir("placar", rodada=ep.rodada, **asdict(ep.placar), elo_red=ep.elo_red, elo_blue=ep.elo_blue,

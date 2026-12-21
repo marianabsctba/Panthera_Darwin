@@ -1,0 +1,88 @@
+# Laboratório do Panthera Darwin. Quem sobe e derruba é o harness (python -m darwin.lab);
+# as variáveis vêm do arquivo .env que ele escreve a cada rodada.
+#
+# Rede interna, sem rota para fora: nada aqui alcança a internet nem o SOC.
+#   10.66.0.2   juiz (checagem de SLA; na white_list do Wazuh)
+#   10.66.0.5   manager Wazuh exclusivo do laboratório
+#   10.66.0.10  alvo
+#   demais      Red e usuários benignos, sorteados a cada rodada
+name: darwin
+
+networks:
+  lab:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.66.0.0/24
+
+x-benigno: &benigno
+  image: darwin-benigno
+  profiles: ["trafego"]
+  volumes:
+    - ${RODADA_DIR}/saida:/saida
+  mem_limit: 128m
+  cpus: 0.25
+
+services:
+  manager:
+    build: ./manager
+    image: darwin-manager
+    hostname: darwin-manager
+    networks:
+      lab:
+        ipv4_address: 10.66.0.5
+    volumes:
+      - ${RODADA_DIR}/blue:/darwin/blue:ro
+    mem_limit: 2g
+    cpus: 2
+
+  alvo:
+    build: ./alvo
+    image: darwin-alvo
+    hostname: alvo
+    cap_add: [NET_ADMIN]  # a resposta ativa do Wazuh (firewall-drop) precisa de iptables
+    networks:
+      lab:
+        ipv4_address: 10.66.0.10
+    depends_on: [manager]
+    mem_limit: 512m
+    cpus: 1
+
+  red:
+    build: ./red
+    image: darwin-red
+    runtime: ${RED_RUNTIME:-runsc}
+    hostname: red
+    networks:
+      lab:
+        ipv4_address: ${IP_RED}
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 1
+
+  benigno1:
+    <<: *benigno
+    networks: { lab: { ipv4_address: "${IP_B1}" } }
+    command: [usuarios, --alvo, "http://10.66.0.10:8080", --origem, "${IP_B1}", --duracao, "${DURACAO}",
+              --intervalo, "${INTERVALO}", --semente, "${SEMENTE}1", --saida, "/saida/benigno_${IP_B1}.jsonl"]
+
+  benigno2:
+    <<: *benigno
+    networks: { lab: { ipv4_address: "${IP_B2}" } }
+    command: [usuarios, --alvo, "http://10.66.0.10:8080", --origem, "${IP_B2}", --duracao, "${DURACAO}",
+              --intervalo, "${INTERVALO}", --semente, "${SEMENTE}2", --ssh, --saida, "/saida/benigno_${IP_B2}.jsonl"]
+
+  benigno3:
+    <<: *benigno
+    networks: { lab: { ipv4_address: "${IP_B3}" } }
+    command: [usuarios, --alvo, "http://10.66.0.10:8080", --origem, "${IP_B3}", --duracao, "${DURACAO}",
+              --intervalo, "${INTERVALO}", --semente, "${SEMENTE}3", --ssh, --saida, "/saida/benigno_${IP_B3}.jsonl"]
+
+  juiz:
+    <<: *benigno
+    networks: { lab: { ipv4_address: 10.66.0.2 } }
+    command: [checagem, --alvo, "http://10.66.0.10:8080", --duracao, "${DURACAO}", --intervalo, "30",
+              --saida, "/saida/checagens.jsonl"]
