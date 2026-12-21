@@ -21,6 +21,7 @@ from .elo import Elo
 from .formatos import escrever_jsonl
 from .hall import HallDaFama
 from .juiz import BLUE, RED, Placar, julgar
+from .painel import Feed
 from .simulador import Cenario, Registros, simular
 
 
@@ -33,6 +34,8 @@ class Config:
     revelar_deteccoes_ao_red: bool = False
     cenario: Cenario = field(default_factory=Cenario)
     saida: Path | None = None
+    painel: Path | None = None  # feed JSONL para o painel ao vivo
+    ritmo_s: float = 0.0  # segundos reais para reproduzir cada rodada no painel
 
 
 @dataclass
@@ -81,6 +84,7 @@ class Temporada:
         self.elo = Elo()
         self.episodios: list[Episodio] = []
         self.ajuste: dict[str, int] = {}
+        self.feed = Feed(config.painel) if config.painel else None
 
     def _cenario(self) -> Cenario:
         base = self.cfg.cenario
@@ -184,7 +188,37 @@ class Temporada:
 
         if self.cfg.saida:
             self._salvar(episodio, reg)
+        if self.feed:
+            self._transmitir(episodio, reg, cenario)
         return episodio
+
+    def _transmitir(self, ep: Episodio, reg: Registros, cenario: Cenario) -> None:
+        """Manda a rodada para o painel, comprimindo a hora simulada em ``ritmo_s`` segundos."""
+        t0 = _t0(ep.rodada)
+        self.feed.emitir("inicio", rodada=ep.rodada, red=ep.red, blue=ep.blue, defesa=ep.defesa,
+                         duracao_s=cenario.duracao_s)
+        eventos = [(a.ts, "acao", a) for a in reg.acoes] + [
+            (a.ts, "alerta", a) for a in reg.alertas if a.nivel >= reg.regras.nivel_minimo
+        ]
+        eventos.sort(key=lambda e: e[0])
+        escala = self.cfg.ritmo_s / cenario.duracao_s if self.cfg.ritmo_s else 0.0
+        anterior = t0
+        for ts, tipo, item in eventos:
+            if escala:
+                time.sleep(max(0.0, ts - anterior) * escala)
+            anterior = ts
+            if tipo == "acao":
+                self.feed.emitir("acao", rodada=ep.rodada, t=ts - t0, id=item.id, tecnica=item.tecnica,
+                                 fase=item.fase, sucesso=item.sucesso, objetivo=item.objetivo)
+            else:
+                papel = ("red" if item.origem in reg.regras.ips_red
+                         else "benigno" if item.origem in reg.regras.ips_benignos else "outro")
+                self.feed.emitir("alerta", rodada=ep.rodada, t=ts - t0, regra=item.regra, nivel=item.nivel,
+                                 papel=papel, descricao=item.descricao)
+        if escala:
+            time.sleep(max(0.0, t0 + cenario.duracao_s - anterior) * escala)
+        self.feed.emitir("placar", rodada=ep.rodada, **asdict(ep.placar), elo_red=ep.elo_red, elo_blue=ep.elo_blue,
+                         red_contra_hall=ep.red_contra_hall, blue_contra_hall=ep.blue_contra_hall, paredao=ep.paredao)
 
     def _descrever_ajuste(self) -> str:
         if self.ajuste.get("orcamento_blue"):
@@ -207,6 +241,8 @@ class Temporada:
             arq.write(ep.confessionario() + "\n")
 
     def jogar(self) -> list[Episodio]:
+        if self.feed:
+            self.feed.reiniciar(modo="simulado", semente=self.cfg.semente, rodadas=self.cfg.rodadas)
         if self.cfg.saida:
             pasta = Path(self.cfg.saida)
             pasta.mkdir(parents=True, exist_ok=True)
@@ -249,6 +285,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--saida", type=Path, default=Path("resultados"))
     ap.add_argument("--sem-gabarito", action="store_true", help="o Blue não vê o gabarito depois da rodada")
     ap.add_argument("--red-ve-deteccoes", action="store_true", help="o Red fica sabendo o que foi detectado")
+    ap.add_argument("--ritmo", type=float, default=0.0, help="segundos reais por rodada no painel (0: sem pausa)")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -256,6 +293,7 @@ def main(argv: list[str] | None = None) -> None:
     cfg = Config(
         rodadas=args.rodadas, semente=args.semente, amistosos=args.amistosos, saida=args.saida,
         revelar_gabarito_ao_blue=not args.sem_gabarito, revelar_deteccoes_ao_red=args.red_ve_deteccoes,
+        painel=args.saida / "painel.jsonl", ritmo_s=args.ritmo,
     )
     hall = HallDaFama(args.saida / "hall")
     temporada = Temporada(

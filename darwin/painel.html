@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panthera Darwin · ao vivo</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --ink-1: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --ring: rgba(11,11,11,0.10);
+    --red-team: #ec4647;
+    --blue-team: #257de0;
+    --neutro: #8a8a8a;
+    --neutro-claro: #c2c2c2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface-1: #191919;
+      --ink-1: #efefef;
+      --ink-2: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --ring: rgba(255,255,255,0.10);
+      --red-team: #eb6263;
+      --blue-team: #338ced;
+      --neutro: #8a8a8a;
+      --neutro-claro: #555555;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --ink-1: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --red-team: #eb6263; --blue-team: #338ced; --neutro: #8a8a8a; --neutro-claro: #555555;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root {
+    background: var(--page); color: var(--ink-1); min-height: 100vh;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 24px; display: grid; gap: 16px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  header { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  .sub { color: var(--ink-2); }
+  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2);
+          border: 1px solid var(--ring); border-radius: 999px; padding: 2px 10px; background: var(--surface-1); }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--neutro); display: inline-block; }
+  .pill.vivo i { background: #0aac23; }
+  .card { background: var(--surface-1); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; min-width: 0; }
+  .card h2 { font-size: 13px; font-weight: 600; margin: 0 0 2px; }
+  .card .nota { color: var(--ink-2); font-size: 12px; margin: 0 0 10px; }
+  .tile { grid-column: span 3; }
+  .tile .rot { color: var(--ink-2); font-size: 12px; }
+  .tile .num { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .tile .det { color: var(--ink-2); font-size: 12px; }
+  .full { grid-column: 1 / -1; }
+  .meia { grid-column: span 6; }
+  .quarto { grid-column: span 3; }
+  @media (max-width: 900px) { .tile, .meia, .quarto { grid-column: 1 / -1; } }
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  svg text.forte { fill: var(--ink-1); font-weight: 600; }
+  .legenda { display: flex; gap: 16px; flex-wrap: wrap; color: var(--ink-2); font-size: 12px; margin-top: 8px; }
+  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .sw.q { border-radius: 2px; }
+  #feed { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; }
+  #feed li { padding: 4px 0; border-bottom: 1px solid var(--grid); display: flex; gap: 8px; align-items: baseline; }
+  #feed li .r { color: var(--ink-2); font-variant-numeric: tabular-nums; min-width: 34px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--ink-2); font-weight: 600; }
+  summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+  #dica { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--ink-1);
+          border: 1px solid var(--ring); border-radius: 8px; padding: 6px 10px; font-size: 12px;
+          box-shadow: 0 4px 16px rgba(0,0,0,.15); white-space: pre-line; display: none; z-index: 10; max-width: 320px; }
+  .vazio { color: var(--ink-2); font-size: 13px; padding: 24px 0; text-align: center; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <h1>Panthera Darwin</h1>
+    <span class="sub" id="modo">Big Brother Cyber Brasil</span>
+    <span class="pill" id="status"><i></i><span>conectando</span></span>
+  </header>
+
+  <div class="card tile"><div class="rot">Rodada</div><div class="num" id="k-rodada">–</div><div class="det" id="k-rodada-d">aguardando a temporada</div></div>
+  <div class="card tile"><div class="rot">Placar da temporada</div><div class="num" id="k-placar">–</div><div class="det" id="k-placar-d">&nbsp;</div></div>
+  <div class="card tile"><div class="rot">Elo</div><div class="num" id="k-elo">–</div><div class="det" id="k-elo-d">&nbsp;</div></div>
+  <div class="card tile"><div class="rot">Última rodada</div><div class="num" id="k-ultima">–</div><div class="det" id="k-ultima-d">&nbsp;</div></div>
+
+  <section class="card full">
+    <h2 id="t-titulo">Ao vivo</h2>
+    <p class="nota" id="t-nota">Ações do Red em cima, alertas do Wazuh embaixo. Ao fim da rodada, cada ação detectada ganha um traço até o alerta que a pegou.</p>
+    <div id="linha-tempo"><div class="vazio">Nenhuma rodada ainda.</div></div>
+    <div class="legenda">
+      <span><i class="sw" style="background:var(--red-team)"></i>ação do Red que funcionou</span>
+      <span><i class="sw" style="border:2px solid var(--red-team)"></i>ação que falhou</span>
+      <span><i class="sw q" style="background:var(--blue-team)"></i>alerta sobre o Red (detecção)</span>
+      <span><svg width="12" height="10" style="display:inline;width:12px"><path d="M6 0 L12 10 L0 10 Z" fill="var(--neutro)"/></svg>alerta sobre usuário legítimo (falso positivo)</span>
+      <span><i class="sw" style="background:var(--neutro-claro);width:6px;height:6px"></i>outros alertas</span>
+    </div>
+  </section>
+
+  <section class="card meia" id="card-elo">
+    <h2>Elo por rodada</h2>
+    <p class="nota">Quem está aprendendo mais rápido. Os dois começam em 1500.</p>
+    <div id="elo"><div class="vazio">Aparece a partir da primeira rodada julgada.</div></div>
+  </section>
+  <section class="card meia">
+    <h2>Resultado de cada rodada</h2>
+    <p class="nota">Vencedor por rodada e, quando houver, o desempenho contra o Hall da Fama.</p>
+    <div id="resultados"><div class="vazio">Sem rodadas julgadas.</div></div>
+    <div class="legenda">
+      <span><i class="sw q" style="background:var(--red-team)"></i>Red venceu</span>
+      <span><i class="sw q" style="background:var(--blue-team)"></i>Blue venceu</span>
+      <span><i class="sw q" style="background:var(--neutro)"></i>empate</span>
+      <span><i class="sw q" style="border:1px dashed var(--ink-2)"></i>inválida</span>
+    </div>
+    <h2 style="margin-top:18px">Contra o Hall da Fama</h2>
+    <p class="nota">Taxa de vitória da versão atual contra versões antigas do rival. Subir aqui é evolução; vencer só o rival da vez pode ser adaptação passageira.</p>
+    <div id="hall"><div class="vazio">Aparece a partir da segunda rodada.</div></div>
+  </section>
+
+  <section class="card quarto"><h2>Detecção</h2><p class="nota">% das ações do Red</p><div id="m-det"></div></section>
+  <section class="card quarto"><h2>Tempo de detecção</h2><p class="nota">média, em segundos</p><div id="m-mttd"></div></section>
+  <section class="card quarto"><h2>Falsos positivos</h2><p class="nota">alertas sobre usuários legítimos</p><div id="m-fp"></div></section>
+  <section class="card quarto"><h2>Disponibilidade</h2><p class="nota">SLA %, mínimo 95</p><div id="m-sla"></div></section>
+
+  <section class="card meia">
+    <h2>Narração</h2>
+    <p class="nota">O que aconteceu, do mais recente para o mais antigo.</p>
+    <ul id="feed"></ul>
+  </section>
+  <section class="card meia">
+    <details open>
+      <summary>Tabela das rodadas</summary>
+      <div style="overflow:auto;max-height:340px;margin-top:8px"><table id="tabela"></table></div>
+    </details>
+  </section>
+  <div id="dica"></div>
+</div>
+
+<script>
+const TECNICAS = {
+  T1595: "varredura ativa", T1046: "descoberta de serviços", T1589: "coleta de identidades",
+  T1110: "força bruta", T1190: "exploração de app exposta", T1078: "conta válida",
+  T1059: "interpretador de comandos", T1203: "exploração para execução", T1068: "exploração para escalada",
+  T1548: "abuso de elevação", T1005: "dados do sistema local", T1041: "exfiltração",
+};
+const RESULTADO = { red: "Red venceu", blue: "Blue venceu", empate: "empate", invalida: "inválida" };
+const CURTO = { red: "Red", blue: "Blue", empate: "empate", invalida: "inválida" };
+const S = { rodadas: new Map(), ordem: [], atual: null, feed: [], ultimoEvento: 0, modo: null };
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (x, d = 0) => x == null ? "–" : (100 * x).toFixed(d) + "%";
+const num = (x, d = 0) => x == null ? "–" : Number(x).toFixed(d);
+const tec = (t) => `${t} ${TECNICAS[t] || ""}`.trim();
+
+function rodada(n) {
+  if (!S.rodadas.has(n)) { S.rodadas.set(n, { n, acoes: [], alertas: [], placar: null, inicio: null }); S.ordem.push(n); }
+  return S.rodadas.get(n);
+}
+
+function narrar(n, texto, cor) {
+  S.feed.unshift({ n, texto, cor });
+  if (S.feed.length > 200) S.feed.length = 200;
+}
+
+function receber(ev) {
+  S.ultimoEvento = Date.now();
+  switch (ev.tipo) {
+    case "reinicio": case "temporada":
+      S.rodadas.clear(); S.ordem = []; S.atual = null; S.feed = []; S.modo = ev.modo || S.modo;
+      if (ev.tipo === "temporada") narrar(null, `Temporada começou (${ev.modo || "?"}${ev.semente != null ? ", semente " + ev.semente : ""}).`);
+      break;
+    case "inicio": {
+      const r = rodada(ev.rodada); r.inicio = ev; S.atual = ev.rodada;
+      const regras = (ev.defesa?.regras || []).join(", ") || "só as de fábrica";
+      narrar(ev.rodada, `${ev.red} entra contra ${ev.blue}. O Blue cobre ${regras}` +
+        ((ev.defesa?.bloqueia || []).length ? `, bloqueando em ${ev.defesa.bloqueia.join(", ")}.` : ", sem resposta ativa."));
+      break;
+    }
+    case "acao": {
+      rodada(ev.rodada).acoes.push(ev);
+      narrar(ev.rodada, `Red tenta ${tec(ev.tecnica)}: ${ev.objetivo ? "PEGOU A FLAG" : ev.sucesso ? "funcionou" : "falhou"}.`, "var(--red-team)");
+      break;
+    }
+    case "alerta": {
+      rodada(ev.rodada).alertas.push(ev);
+      if (ev.papel === "red") narrar(ev.rodada, `Wazuh dispara ${ev.regra}${ev.descricao ? " (" + ev.descricao + ")" : ""} contra o Red.`, "var(--blue-team)");
+      else if (ev.papel === "benigno") narrar(ev.rodada, `Falso positivo: regra ${ev.regra} contra usuário legítimo.`, "var(--neutro)");
+      break;
+    }
+    case "placar": {
+      const r = rodada(ev.rodada); r.placar = ev;
+      narrar(ev.rodada, `${RESULTADO[ev.resultado] || ev.resultado}: ${ev.motivo}.` + (ev.paredao ? ` Paredão: ${ev.paredao}.` : ""));
+      break;
+    }
+  }
+  agendar();
+}
+
+let pendente = false;
+function agendar() { if (!pendente) { pendente = true; requestAnimationFrame(() => { pendente = false; desenhar(); }); } }
+
+function largura(el) { return Math.max(160, el.clientWidth); }
+
+// ---------- linha do tempo da rodada ----------
+function linhaDoTempo() {
+  const el = document.getElementById("linha-tempo");
+  const n = S.atual;
+  if (n == null) return;
+  const r = S.rodadas.get(n);
+  const dur = r.inicio?.duracao_s || Math.max(60, ...r.acoes.map((a) => a.t + 60), ...r.alertas.map((a) => a.t + 30));
+  document.getElementById("t-titulo").textContent = `Ao vivo: rodada ${n}` + (r.placar ? ` · ${RESULTADO[r.placar.resultado] || r.placar.resultado}` : "");
+  const W = largura(el), H = 190, ml = 56, mr = 16, yR = 54, yW = 132;
+  const x = (t) => ml + (Math.min(Math.max(t, 0), dur) / dur) * (W - ml - mr);
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Linha do tempo da rodada ${n}">`;
+  for (const [y, rot] of [[yR, "Red"], [yW, "Wazuh"]]) {
+    s += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" stroke="var(--grid)"/>`;
+    s += `<text x="0" y="${y + 4}" class="forte">${rot}</text>`;
+  }
+  const passo = [30, 60, 120, 300, 600, 900, 1800].find((p) => dur / p <= 8) || 3600;
+  for (let t = 0; t <= dur; t += passo) {
+    s += `<line x1="${x(t)}" x2="${x(t)}" y1="${H - 26}" y2="${H - 22}" stroke="var(--axis)"/>`;
+    s += `<text x="${x(t)}" y="${H - 8}" text-anchor="middle">${t < 60 ? t + " s" : (t / 60).toFixed(t % 60 ? 1 : 0) + " min"}</text>`;
+  }
+  s += `<line x1="${ml}" x2="${W - mr}" y1="${H - 26}" y2="${H - 26}" stroke="var(--axis)"/>`;
+  // detecções: ligam a ação ao alerta que a pegou
+  const atrasos = r.placar?.atrasos || {};
+  for (const a of r.acoes) {
+    if (atrasos[a.id] != null) {
+      s += `<line x1="${x(a.t)}" y1="${yR + 9}" x2="${x(a.t + atrasos[a.id])}" y2="${yW - 9}" stroke="var(--blue-team)" stroke-width="1.5" opacity="0.7"/>`;
+    }
+  }
+  for (const al of r.alertas) {
+    const ax = x(al.t);
+    const dica = esc(`${al.regra} · nível ${al.nivel}\n${al.descricao || ""}\n${{ red: "sobre o Red", benigno: "sobre usuário legítimo", outro: "outra origem" }[al.papel] || ""} · ${Math.round(al.t)} s`);
+    if (al.papel === "red") s += `<rect x="${ax - 2}" y="${yW - 9}" width="4" height="18" rx="1" fill="var(--blue-team)" data-dica="${dica}"/>`;
+    else if (al.papel === "benigno") s += `<path d="M${ax} ${yW + 2} l6 10 h-12 z" fill="var(--neutro)" stroke="var(--surface-1)" stroke-width="2" data-dica="${dica}"/>`;
+    else s += `<circle cx="${ax}" cy="${yW + 16}" r="2.5" fill="var(--neutro-claro)" data-dica="${dica}"/>`;
+  }
+  r.acoes.forEach((a, i) => {
+    const ax = x(a.t), rr = a.objetivo ? 9 : 7;
+    const dica = esc(`${tec(a.tecnica)}\nfase: ${a.fase}\n${a.objetivo ? "flag capturada" : a.sucesso ? "funcionou" : "falhou"} · ${Math.round(a.t)} s` +
+      (atrasos[a.id] != null ? `\ndetectada em ${Math.round(atrasos[a.id])} s` : r.placar ? "\nnão detectada" : ""));
+    s += a.sucesso || a.objetivo
+      ? `<circle cx="${ax}" cy="${yR}" r="${rr}" fill="var(--red-team)" stroke="var(--surface-1)" stroke-width="2" data-dica="${dica}"/>`
+      : `<circle cx="${ax}" cy="${yR}" r="${rr - 1}" fill="var(--surface-1)" stroke="var(--red-team)" stroke-width="2" data-dica="${dica}"/>`;
+    if (a.objetivo) s += `<text x="${ax}" y="${yR - 30}" text-anchor="middle" class="forte">flag</text>`;
+    s += `<text x="${ax}" y="${yR - 14 - (i % 2) * 12}" text-anchor="middle">${esc(a.tecnica)}</text>`;
+  });
+  el.innerHTML = s + "</svg>";
+}
+
+// ---------- Elo ----------
+function elo() {
+  const el = document.getElementById("elo");
+  const js = S.ordem.map((n) => S.rodadas.get(n)).filter((r) => r.placar && r.placar.elo_red != null);
+  document.getElementById("card-elo").style.display = js.length || S.modo !== "laboratorio" ? "" : "none";
+  if (!js.length) return;
+  const W = largura(el), H = 220, ml = 40, mr = 70, mt = 10, mb = 26;
+  const vals = js.flatMap((r) => [r.placar.elo_red, r.placar.elo_blue]).concat([1500]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const folga = Math.max(10, (hi - lo) * 0.15); lo -= folga; hi += folga;
+  const n0 = 0, n1 = js[js.length - 1].n;
+  const x = (n) => ml + ((n - n0) / Math.max(1, n1 - n0)) * (W - ml - mr);
+  const y = (v) => mt + (1 - (v - lo) / (hi - lo)) * (H - mt - mb);
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Elo do Red e do Blue por rodada">`;
+  const passoY = [5, 10, 20, 25, 50, 100].find((p) => (hi - lo) / p <= 5) || 200;
+  for (let v = Math.ceil(lo / passoY) * passoY; v <= hi; v += passoY) {
+    s += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${ml - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  }
+  const passoX = Math.max(1, Math.ceil(n1 / 10));
+  for (let n = passoX; n <= n1; n += passoX) s += `<text x="${x(n)}" y="${H - 6}" text-anchor="middle">${n}</text>`;
+  s += `<line x1="${ml}" x2="${W - mr}" y1="${H - mb}" y2="${H - mb}" stroke="var(--axis)"/>`;
+  const serie = (campo) => [[0, 1500], ...js.map((r) => [r.n, r.placar[campo]])];
+  for (const [campo, cor, nome] of [["elo_red", "var(--red-team)", "Red"], ["elo_blue", "var(--blue-team)", "Blue"]]) {
+    const pts = serie(campo);
+    s += `<polyline fill="none" stroke="${cor}" stroke-width="2" stroke-linejoin="round" points="${pts.map(([n, v]) => x(n) + "," + y(v)).join(" ")}"/>`;
+  }
+  // rótulos nas pontas, afastados se colidirem
+  const ult = js[js.length - 1].placar;
+  let yr = y(ult.elo_red), yb = y(ult.elo_blue);
+  if (Math.abs(yr - yb) < 14) { const m = (yr + yb) / 2; yr = m + (yr >= yb ? 7 : -7); yb = m + (yb > yr ? 7 : -7); }
+  s += `<circle cx="${x(n1)}" cy="${y(ult.elo_red)}" r="4" fill="var(--red-team)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  s += `<circle cx="${x(n1)}" cy="${y(ult.elo_blue)}" r="4" fill="var(--blue-team)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  s += `<text x="${x(n1) + 8}" y="${yr + 4}" class="forte">Red ${Math.round(ult.elo_red)}</text>`;
+  s += `<text x="${x(n1) + 8}" y="${yb + 4}" class="forte">Blue ${Math.round(ult.elo_blue)}</text>`;
+  // camada de hover: uma faixa por rodada
+  const banda = (W - ml - mr) / Math.max(1, n1);
+  for (const r of js) {
+    const d = esc(`Rodada ${r.n}\nRed ${Math.round(r.placar.elo_red)} · Blue ${Math.round(r.placar.elo_blue)}\n${RESULTADO[r.placar.resultado] || r.placar.resultado}`);
+    s += `<rect x="${x(r.n) - banda / 2}" y="${mt}" width="${banda}" height="${H - mt - mb}" fill="transparent" data-dica="${d}" data-cruz="${x(r.n)}"/>`;
+  }
+  s += `<line id="cruz" x1="0" x2="0" y1="${mt}" y2="${H - mb}" stroke="var(--axis)" visibility="hidden"/>`;
+  el.innerHTML = s + "</svg>";
+}
+
+// ---------- contra o Hall da Fama ----------
+function hall() {
+  const el = document.getElementById("hall");
+  const js = S.ordem.map((n) => S.rodadas.get(n)).filter((r) => r.placar && (r.placar.red_contra_hall != null || r.placar.blue_contra_hall != null));
+  if (!js.length) return;
+  const W = largura(el), H = 150, ml = 40, mr = 70, mt = 8, mb = 22;
+  const n0 = js[0].n, n1 = js[js.length - 1].n;
+  const x = (n) => ml + ((n - n0) / Math.max(1, n1 - n0)) * (W - ml - mr);
+  const y = (v) => mt + (1 - v) * (H - mt - mb);
+  // média móvel de 3 rodadas: com poucos amistosos por rodada, o ponto isolado é ruidoso
+  const suave = (campo) => js.map((r, i) => {
+    const jan = js.slice(Math.max(0, i - 2), i + 1).map((q) => q.placar[campo]).filter((v) => v != null);
+    return [r.n, jan.length ? jan.reduce((a, b) => a + b, 0) / jan.length : null];
+  }).filter(([, v]) => v != null);
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Taxa de vitória contra o Hall da Fama">`;
+  for (const v of [0, 0.5, 1]) s += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${ml - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
+  s += `<text x="${x(n0)}" y="${H - 4}" text-anchor="middle">${n0}</text><text x="${x(n1)}" y="${H - 4}" text-anchor="middle">${n1}</text>`;
+  const fim = [];
+  for (const [campo, cor, nome] of [["red_contra_hall", "var(--red-team)", "Red"], ["blue_contra_hall", "var(--blue-team)", "Blue"]]) {
+    const pts = suave(campo);
+    if (!pts.length) continue;
+    s += `<polyline fill="none" stroke="${cor}" stroke-width="2" stroke-linejoin="round" points="${pts.map(([n, v]) => x(n) + "," + y(v)).join(" ")}"/>`;
+    const [nf, vf] = pts[pts.length - 1];
+    s += `<circle cx="${x(nf)}" cy="${y(vf)}" r="4" fill="${cor}" stroke="var(--surface-1)" stroke-width="2"/>`;
+    fim.push([nome, vf, x(nf)]);
+  }
+  if (fim.length === 2 && Math.abs(y(fim[0][1]) - y(fim[1][1])) < 14) {
+    const m = (y(fim[0][1]) + y(fim[1][1])) / 2, cima = fim[0][1] >= fim[1][1] ? 0 : 1;
+    fim[cima].push(m - 7); fim[1 - cima].push(m + 7);
+  }
+  for (const [nome, v, xf, yl] of fim) s += `<text x="${xf + 8}" y="${(yl ?? y(v)) + 4}" class="forte">${nome} ${pct(v)}</text>`;
+  const banda = (W - ml - mr) / Math.max(1, n1 - n0 + 1);
+  for (const r of js) {
+    const d = esc(`Rodada ${r.n}\nRed contra o Hall: ${pct(r.placar.red_contra_hall)}\nBlue contra o Hall: ${pct(r.placar.blue_contra_hall)}\n(linha: média das últimas 3 rodadas)`);
+    s += `<rect x="${x(r.n) - banda / 2}" y="${mt}" width="${banda}" height="${H - mt - mb}" fill="transparent" data-dica="${d}"/>`;
+  }
+  el.innerHTML = s + "</svg>";
+}
+
+// ---------- resultados ----------
+function resultados() {
+  const el = document.getElementById("resultados");
+  const js = S.ordem.map((n) => S.rodadas.get(n)).filter((r) => r.placar);
+  if (!js.length) return;
+  const W = largura(el), lado = Math.max(10, Math.min(22, Math.floor((W - 2 * 20) / 20) - 2)), gap = 2;
+  const porLinha = Math.max(1, Math.floor(W / (lado + gap)));
+  const linhas = Math.ceil(js.length / porLinha);
+  const H = linhas * (lado + gap) + 4;
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Vencedor de cada rodada">`;
+  js.forEach((r, i) => {
+    const cx = (i % porLinha) * (lado + gap), cy = Math.floor(i / porLinha) * (lado + gap);
+    const p = r.placar;
+    const cor = { red: "var(--red-team)", blue: "var(--blue-team)", empate: "var(--neutro)" }[p.resultado];
+    const d = esc(`Rodada ${r.n}: ${RESULTADO[p.resultado] || p.resultado}\n${p.motivo}` +
+      (p.red_contra_hall != null ? `\nRed contra o Hall: ${pct(p.red_contra_hall)} · Blue contra o Hall: ${pct(p.blue_contra_hall)}` : ""));
+    s += cor
+      ? `<rect x="${cx}" y="${cy}" width="${lado}" height="${lado}" rx="3" fill="${cor}" data-dica="${d}"/>`
+      : `<rect x="${cx + 0.5}" y="${cy + 0.5}" width="${lado - 1}" height="${lado - 1}" rx="3" fill="none" stroke="var(--ink-2)" stroke-dasharray="2 2" data-dica="${d}"/>`;
+  });
+  el.innerHTML = s + "</svg>";
+}
+
+// ---------- pequenos múltiplos ----------
+function barras(id, campo, fmt, linhaRef) {
+  const el = document.getElementById(id);
+  const js = S.ordem.map((n) => S.rodadas.get(n)).filter((r) => r.placar);
+  if (!js.length) { el.innerHTML = '<div class="vazio">–</div>'; return; }
+  const W = largura(el), H = 130, ml = 30, mt = 8, mb = 18;
+  const vals = js.map((r) => r.placar[campo]);
+  let hi = Math.max(...vals.filter((v) => v != null), linhaRef ?? 0, 1e-9);
+  if (campo === "taxa_deteccao" || campo === "sla") hi = 1;
+  const banda = (W - ml) / js.length, bw = Math.max(2, Math.min(28, banda - 2));
+  const y = (v) => mt + (1 - v / hi) * (H - mt - mb);
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img">`;
+  s += `<line x1="${ml}" x2="${W}" y1="${y(hi)}" y2="${y(hi)}" stroke="var(--grid)"/><text x="${ml - 4}" y="${y(hi) + 4}" text-anchor="end">${fmt(hi)}</text>`;
+  s += `<text x="${ml - 4}" y="${y(0) + 4}" text-anchor="end">0</text>`;
+  if (linhaRef != null) s += `<line x1="${ml}" x2="${W}" y1="${y(linhaRef)}" y2="${y(linhaRef)}" stroke="var(--ink-2)" stroke-dasharray="3 3"/>`;
+  js.forEach((r, i) => {
+    const v = r.placar[campo];
+    const bx = ml + i * banda + (banda - bw) / 2;
+    const d = esc(`Rodada ${r.n}: ${fmt(v)}`);
+    if (v != null && v > 0) {
+      const top = y(v), base = y(0), rr = Math.min(4, bw / 2, base - top);
+      s += `<path d="M${bx} ${base} V${top + rr} Q${bx} ${top} ${bx + rr} ${top} H${bx + bw - rr} Q${bx + bw} ${top} ${bx + bw} ${top + rr} V${base} Z" fill="var(--neutro)"/>`;
+    }
+    s += `<rect x="${ml + i * banda}" y="${mt}" width="${banda}" height="${H - mt - mb}" fill="transparent" data-dica="${d}"/>`;
+  });
+  s += `<line x1="${ml}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--axis)"/>`;
+  s += `<text x="${ml}" y="${H - 4}">${js[0].n}</text><text x="${W}" y="${H - 4}" text-anchor="end">${js[js.length - 1].n}</text>`;
+  el.innerHTML = s + "</svg>";
+}
+
+function tiles() {
+  const js = S.ordem.map((n) => S.rodadas.get(n)).filter((r) => r.placar);
+  const c = { red: 0, blue: 0, empate: 0, invalida: 0 };
+  js.forEach((r) => c[r.placar.resultado] = (c[r.placar.resultado] || 0) + 1);
+  document.getElementById("k-rodada").textContent = S.atual ?? "–";
+  const r = S.atual != null ? S.rodadas.get(S.atual) : null;
+  document.getElementById("k-rodada-d").textContent = r ? `${r.inicio?.red || "?"} × ${r.inicio?.blue || "?"}` + (r.placar ? "" : " · em jogo") : "aguardando a temporada";
+  document.getElementById("k-placar").textContent = js.length ? `${c.red} × ${c.blue}` : "–";
+  document.getElementById("k-placar-d").textContent = js.length ? `Red × Blue · ${c.empate} empates` + (c.invalida ? ` · ${c.invalida} inválidas` : "") : " ";
+  const u = js[js.length - 1]?.placar;
+  document.getElementById("k-elo").textContent = u?.elo_red != null ? `${Math.round(u.elo_red)} × ${Math.round(u.elo_blue)}` : "–";
+  document.getElementById("k-elo-d").textContent = u?.elo_red != null ? "Red × Blue" : "sem Elo nesta temporada";
+  document.getElementById("k-ultima").textContent = u ? (RESULTADO[u.resultado] || u.resultado) : "–";
+  document.getElementById("k-ultima-d").textContent = u ? `detecção ${pct(u.taxa_deteccao)} · FP ${u.falsos_positivos} · SLA ${pct(u.sla, 1)}` : " ";
+}
+
+function feed() {
+  document.getElementById("feed").innerHTML = S.feed.slice(0, 80).map((f) =>
+    `<li><span class="r">${f.n != null ? "R" + f.n : ""}</span>${f.cor ? `<i class="sw" style="background:${f.cor};flex:none"></i>` : ""}<span>${esc(f.texto)}</span></li>`).join("");
+}
+
+function tabela() {
+  const js = S.ordem.map((n) => S.rodadas.get(n)).filter((r) => r.placar);
+  const cab = "<tr><th>Rod.</th><th>Vencedor</th><th>Detecção</th><th>MTTD</th><th>FP</th><th>SLA</th><th>Flag</th><th>Elo R</th><th>Elo B</th></tr>";
+  document.getElementById("tabela").innerHTML = cab + js.slice().reverse().map((r) => {
+    const p = r.placar;
+    return `<tr><td>${r.n}</td><td>${esc(CURTO[p.resultado] || p.resultado)}</td><td>${pct(p.taxa_deteccao)}</td><td>${p.mttd_s == null ? "–" : num(p.mttd_s) + " s"}</td>` +
+      `<td>${p.falsos_positivos}</td><td>${pct(p.sla, 1)}</td><td>${p.objetivo_capturado ? "sim" : "não"}</td>` +
+      `<td>${num(p.elo_red)}</td><td>${num(p.elo_blue)}</td></tr>`;
+  }).join("");
+}
+
+function desenhar() {
+  document.getElementById("modo").textContent = S.modo === "laboratorio" ? "Laboratório real" : S.modo === "simulado" ? "Temporada simulada" : "Big Brother Cyber Brasil";
+  tiles(); linhaDoTempo(); elo(); resultados(); hall();
+  barras("m-det", "taxa_deteccao", (v) => pct(v));
+  barras("m-mttd", "mttd_s", (v) => num(v) + " s");
+  barras("m-fp", "falsos_positivos", (v) => num(v));
+  barras("m-sla", "sla", (v) => pct(v, 1), 0.95);
+  feed(); tabela();
+}
+
+// ---------- dica (tooltip) ----------
+const dica = document.getElementById("dica");
+document.addEventListener("mousemove", (e) => {
+  const alvo = e.target.closest?.("[data-dica]");
+  const cruz = document.getElementById("cruz");
+  if (!alvo) { dica.style.display = "none"; if (cruz) cruz.setAttribute("visibility", "hidden"); return; }
+  dica.textContent = alvo.getAttribute("data-dica");
+  dica.style.display = "block";
+  const w = dica.offsetWidth, h = dica.offsetHeight;
+  dica.style.left = Math.min(e.clientX + 14, innerWidth - w - 8) + "px";
+  dica.style.top = Math.max(8, e.clientY - h - 12) + "px";
+  if (cruz && alvo.dataset.cruz) { cruz.setAttribute("x1", alvo.dataset.cruz); cruz.setAttribute("x2", alvo.dataset.cruz); cruz.setAttribute("visibility", "visible"); }
+});
+addEventListener("resize", agendar);
+
+// ---------- conexão ----------
+const status = document.getElementById("status");
+function conectar() {
+  const fonte = new EventSource("/eventos");
+  fonte.onmessage = (m) => { try { receber(JSON.parse(m.data)); } catch (e) { console.error(e); } };
+  fonte.onopen = () => { status.classList.add("vivo"); status.lastChild.textContent = "ao vivo"; };
+  fonte.onerror = () => { status.classList.remove("vivo"); status.lastChild.textContent = "reconectando"; };
+}
+setInterval(() => {
+  if (status.classList.contains("vivo") && S.ultimoEvento && Date.now() - S.ultimoEvento > 30000) status.lastChild.textContent = "ao vivo · parado";
+  else if (status.classList.contains("vivo")) status.lastChild.textContent = "ao vivo";
+}, 2000);
+conectar();
+</script>
+</body>
+</html>
