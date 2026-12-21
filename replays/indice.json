@@ -7,5 +7,59 @@
     "modo": "simulado",
     "rodadas": 10,
     "placar": "Red 7 × 1 Blue, 2 empates"
+  },
+  {
+    "arquivo": "red-ia-x-blue-heuristico-semente-42.jsonl",
+    "titulo": "Red IA × Blue heurístico · semente 42",
+    "descricao": "O Red decide com qwen3:8b; o Blue é o agente de referência. 10 rodadas.",
+    "data": "2026-12-21",
+    "modo": "simulado",
+    "rodadas": 10,
+    "placar": "Red 5 × 4 Blue, 1 empates"
+  },
+  {
+    "arquivo": "red-heuristico-x-blue-ia-semente-42.jsonl",
+    "titulo": "Red heurístico × Blue IA · semente 42",
+    "descricao": "O Blue decide com qwen3:8b; o Red é o agente de referência. 10 rodadas.",
+    "data": "2026-12-21",
+    "modo": "simulado",
+    "rodadas": 10,
+    "placar": "Red 5 × 1 Blue, 4 empates"
+  },
+  {
+    "arquivo": "red-ia-x-blue-heuristico-semente-7.jsonl",
+    "titulo": "Red IA × Blue heurístico · semente 7",
+    "descricao": "O Red decide com qwen3:8b; o Blue é o agente de referência. 10 rodadas.",
+    "data": "2026-12-21",
+    "modo": "simulado",
+    "rodadas": 10,
+    "placar": "Red 5 × 3 Blue, 2 empates"
+  },
+  {
+    "arquivo": "red-heuristico-x-blue-ia-semente-7.jsonl",
+    "titulo": "Red heurístico × Blue IA · semente 7",
+    "descricao": "O Blue decide com qwen3:8b; o Red é o agente de referência. 10 rodadas.",
+    "data": "2026-12-21",
+    "modo": "simulado",
+    "rodadas": 10,
+    "placar": "Red 2 × 6 Blue, 2 empates"
+  },
+  {
+    "arquivo": "red-ia-x-blue-heuristico-semente-13.jsonl",
+    "titulo": "Red IA × Blue heurístico · semente 13",
+    "descricao": "O Red decide com qwen3:8b; o Blue é o agente de referência. 10 rodadas.",
+    "data": "2026-12-21",
+    "modo": "simulado",
+    "rodadas": 10,
+    "placar": "Red 3 × 5 Blue, 2 empates"
+  },
+  {
+    "arquivo": "red-heuristico-x-blue-ia-semente-13.jsonl",
+    "titulo": "Red heurístico × Blue IA · semente 13",
+    "descricao": "O Blue decide com qwen3:8b; o Red é o agente de referência. 10 rodadas.",
+    "data": "2026-12-21",
+    "modo": "simulado",
+    "rodadas": 10,
+    "placar": "Red 6 × 3 Blue, 1 empates"
   }
 ]

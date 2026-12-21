@@ -274,6 +274,25 @@ Os dois erros que custaram a temporada:
 
 A única vitória do Blue (rodada 4) veio de o Red errar três vezes seguidas no acesso inicial. Nenhuma câmera o pegou.
 
+## IA contra a heurística: quem é melhor?
+
+Um 7 a 1 numa temporada só não diz se o Red de IA é bom ou se o Blue de IA é que foi mal. Para separar, cada IA jogou contra o agente de referência do outro lado, em três sementes (42, 7 e 13), dez rodadas cada, todas com o `qwen3:8b`. A linha de base é heurística contra heurística nas mesmas sementes. Os seis jogos estão no Pages.
+
+| Confronto (30 rodadas) | Red | Blue | Empates | Flags | SLA abaixo de 95% | Detecção média | Falsos positivos por rodada |
+|---|---|---|---|---|---|---|---|
+| Heurística × heurística | 13 | 14 | 3 | 13 | 6 | 34% | 3,5 |
+| **Red IA** × Blue heurístico | 13 | 12 | 5 | 13 | 6 | 26% | 4,0 |
+| Red heurístico × **Blue IA** | 13 | 10 | 7 | 13 | 12 | 29% | 5,2 |
+
+- **O Red de IA empata com a heurística.** Foi menos detectado (26% contra 34%), ou seja, aprendeu a fugir das câmeras, mas não levou mais flags: 13 em 30 nos dois casos.
+- **O Blue de IA é pior que a heurística.** Protegeu a flag tão bem quanto ela (13 flags nos dois casos), mas bloqueou demais: dobrou as rodadas com disponibilidade abaixo de 95% (12 contra 6) e gerou mais falsos positivos. Cinco vitórias dele viraram empate pelo SLA.
+- **Então o Red não é melhor.** O 7 a 1 da temporada IA × IA vem do Blue de IA tropeçando na disponibilidade, não de um Red brilhante.
+- **A variação entre sementes é grande** (o Blue de IA fez de 6 a 2 a 1 a 5), então 30 rodadas ainda é pouco para afirmar mais que isso.
+
+Uma IA só ganha seu lugar quando bate a heurística do próprio lado. Por enquanto, nenhuma das duas bate. O próximo passo óbvio para o Blue é ensinar o custo do bloqueio: hoje ele vê o falso positivo de cada regra, mas não liga isso ao SLA que perdeu.
+
+Durante esses jogos o processo do modelo caiu algumas vezes e o Ollama respondeu erro 500. O cliente agora espera e tenta de novo (3, 10 e 30 s) antes de entregar a rodada à heurística, e as temporadas afetadas foram refeitas do zero, sem nenhuma rodada fora da IA.
+
 ## Próximos passos
 
 1. Agentes de IA no laboratório real: o Blue escrevendo o `blue.json` de cada rodada e o Red escolhendo ações de um catálogo fechado preparado para o alvo.
