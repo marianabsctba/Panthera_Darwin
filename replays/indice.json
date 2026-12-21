@@ -1,0 +1,11 @@
+[
+  {
+    "arquivo": "ia-x-ia-qwen3-semente-42.jsonl",
+    "titulo": "IA × IA · qwen3:8b · semente 42",
+    "descricao": "Primeira temporada com Red e Blue decidindo por modelo de linguagem local. 10 rodadas.",
+    "data": "2026-12-21",
+    "modo": "simulado",
+    "rodadas": 10,
+    "placar": "Red 7 × 1 Blue, 2 empates"
+  }
+]

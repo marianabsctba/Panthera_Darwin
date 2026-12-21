@@ -1,0 +1,38 @@
+name: pages
+
+# Publica o painel em modo replay com as temporadas gravadas em replays/.
+on:
+  push:
+    branches: [main]
+    paths: ["darwin/painel.html", "darwin/estatico/**", "replays/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Monta o site
+        run: |
+          mkdir -p _site
+          # a mesma página do painel ao vivo, marcada para tocar replays
+          sed 's/<html lang="pt-BR">/<html lang="pt-BR" data-modo="replay">/' darwin/painel.html > _site/index.html
+          grep -q 'data-modo="replay"' _site/index.html
+          cp -r darwin/estatico _site/estatico
+          cp -r replays _site/replays
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+      - id: deploy
+        uses: actions/deploy-pages@v4

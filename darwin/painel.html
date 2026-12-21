@@ -6,7 +6,7 @@
 <title>Panthera Darwin · ao vivo</title>
 <style>
   /* Tema do Panthera Roar: preto, rosa metálico e a assinatura manuscrita. */
-  @font-face { font-family: "Mr De Haviland"; src: url("/estatico/fontes/MrDeHaviland-Regular.woff2") format("woff2"); font-display: swap; }
+  @font-face { font-family: "Mr De Haviland"; src: url("estatico/fontes/MrDeHaviland-Regular.woff2") format("woff2"); font-display: swap; }
   .viz-root {
     color-scheme: dark;
     --page: #111114;
@@ -46,6 +46,16 @@
   .barra-metal .modo { opacity: .85; font-size: 13px; }
   .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
           border: 1px solid rgb(255 255 255 / 35%); border-radius: 999px; padding: 2px 10px; background: rgb(0 0 0 / 25%); }
+  .controles { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+  .controles[hidden] { display: none; }
+  .controles + .pill { margin-left: 0; }
+  .controles select, .controles button { height: 26px; border: 1px solid rgb(255 255 255 / 35%); border-radius: 6px; padding: 0 8px;
+    background: rgb(0 0 0 / 30%); color: #fff; font: 12px/1 inherit; font-family: inherit; cursor: pointer; }
+  .controles button { min-width: 34px; }
+  .controles select option { background: #1a1a1e; color: #ececee; }
+  .controles :focus-visible { outline: 2px solid #ffc4e8; outline-offset: 1px; }
+  @media (max-width: 700px) { .barra-metal .modo, #r-temporada { display: none; } }
+  .pill.replay i { background: #ff8fd2; box-shadow: 0 0 6px #ff8fd2; }
   .pill i { width: 8px; height: 8px; border-radius: 50%; background: #9b9ba3; display: inline-block; }
   .pill.vivo i { background: #0aac23; box-shadow: 0 0 6px #0aac23; }
   .grade { padding: 24px; display: grid; gap: 16px; grid-template-columns: repeat(12, minmax(0, 1fr)); max-width: 1440px; margin: 0 auto; }
@@ -88,7 +98,7 @@
   .vazio { color: var(--ink-2); font-size: 13px; padding: 24px 0; text-align: center; }
   ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: #34343a; border-radius: 4px; }
   /* ---------- A Casa ---------- */
-  .casa { position: relative; height: 330px; margin-top: 4px; }
+  .casa { position: relative; height: 330px; margin-top: 4px; overflow: clip; }
   .comodos { position: absolute; inset: 0 0 96px 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
   .comodo { position: relative; border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px;
             background: linear-gradient(180deg, #202026, #16161a); transition: border-color .4s, box-shadow .4s; }
@@ -107,7 +117,7 @@
   .trofeu { position: absolute; right: 10px; bottom: 8px; width: 34px; height: 34px; transition: opacity .4s, transform .4s; }
   .trofeu.levado { opacity: .2; transform: scale(.8) rotate(-12deg); }
   .token { position: absolute; top: 150px; left: 3%; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%;
-           background: #111114 center / cover no-repeat; background-image: url("/estatico/pantera.webp");
+           background: #111114 center / cover no-repeat; background-image: url("estatico/pantera.webp");
            box-shadow: 0 0 0 3px var(--red-team), 0 0 18px rgb(235 98 99 / 60%);
            transition: left .9s cubic-bezier(.45, 1.55, .5, 1), filter .3s; z-index: 2; }
   .token .nome { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700;
@@ -147,6 +157,19 @@
   @keyframes cair { from { transform: translate(0, 0) rotate(0); opacity: 1; } to { transform: translate(var(--dx), 230px) rotate(540deg); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .casa * { animation: none !important; transition: none !important; } }
   @media (max-width: 900px) { .comodo h3 { font-size: 11px; } .comodo .fase { display: none; } }
+  .casa.com-falas { height: auto; padding-bottom: 0; }
+  .casa.com-falas .comodos, .casa.com-falas .moradores { position: relative; inset: auto; }
+  .casa.com-falas .comodos { height: 234px; }
+  .casa.com-falas .moradores { margin-top: 12px; }
+  .confissoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-top: 12px; }
+  .confissoes:empty { display: none; }
+  .fala { position: relative; padding: 10px 12px 10px 16px; border: 1px solid var(--ring); border-radius: 8px; background: #16161a; font-size: 13px; }
+  .fala::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; }
+  .fala.red::before { background: var(--red-team); }
+  .fala.blue::before { background: var(--blue-team); }
+  .fala b { display: block; font-size: 11px; color: var(--ink-2); font-weight: 600; margin-bottom: 2px; }
+  .fala span { color: var(--ink-1); font-style: italic; }
+  .fala i { display: block; margin-top: 4px; font-size: 10px; color: var(--ink-3); font-style: normal; }
   .assinatura { grid-column: 1 / -1; padding: 8px 0 16px; color: var(--ink-3); font-size: 11px; text-align: center; }
   .assinatura b { display: block; background: var(--metal-texto); -webkit-background-clip: text; background-clip: text; color: transparent;
                   font-family: "Mr De Haviland", cursive; font-size: 26px; font-weight: 400; line-height: 1.1; }
@@ -155,9 +178,17 @@
 <body>
 <div class="viz-root">
   <header class="barra-metal">
-    <img src="/estatico/pantera.webp" alt="">
+    <img src="estatico/pantera.webp" alt="">
     <b>Panthera Darwin</b>
     <span class="modo" id="modo">Big Brother Cyber Brasil</span>
+    <span class="controles" id="controles" hidden>
+      <select id="r-temporada" aria-label="Temporada gravada"></select>
+      <button id="r-tocar" type="button" aria-label="Pausar">❚❚</button>
+      <select id="r-velocidade" aria-label="Velocidade">
+        <option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option>
+      </select>
+      <select id="r-rodada" aria-label="Ir para a rodada"></select>
+    </span>
     <span class="pill" id="status"><i></i><span>conectando</span></span>
   </header>
   <main class="grade">
@@ -232,6 +263,8 @@
 </div>
 
 <script>
+// Replay: no GitHub Pages (o site marca <html data-modo="replay">) ou com ?replay= na URL.
+const REPLAY = document.documentElement.dataset.modo === "replay" || new URLSearchParams(location.search).has("replay");
 const TECNICAS = {
   T1595: "varredura ativa", T1046: "descoberta de serviços", T1589: "coleta de identidades",
   T1110: "força bruta", T1190: "exploração de app exposta", T1078: "conta válida",
@@ -264,7 +297,8 @@ function narrar(n, texto, cor) {
 }
 
 // ---------- A Casa ----------
-const aoVivo = (ev) => ev.relogio && Date.now() / 1000 - ev.relogio < 8;
+// No replay, os efeitos valem para o que está tocando agora, não para o que foi pulado.
+const aoVivo = (ev) => (REPLAY ? TOCADOR.tocando && !TOCADOR.pulando : ev.relogio && Date.now() / 1000 - ev.relogio < 8);
 const casaEl = () => document.getElementById("casa");
 
 function estadoCasa(r) {
@@ -298,6 +332,7 @@ function montarCasa(r) {
   const bons = r.inicio?.benignos || [];
   h += '<div class="moradores"><span class="rot">Usuários legítimos da loja</span>' +
     bons.map((ip) => `<span class="morador" data-ip="${esc(ip)}" data-dica="${esc("usuário legítimo " + ip)}">${PESSOA}<span>${esc(ip.split(".").pop())}</span></span>`).join("") + "</div>";
+  h += '<div class="confissoes" id="confissoes"></div>';
   el.innerHTML = h;
   el.dataset.rodada = r.n;
 }
@@ -315,6 +350,15 @@ function atualizarCasa() {
   document.querySelector(".trofeu")?.classList.toggle("levado", e.flag);
   document.querySelectorAll(".morador").forEach((m) => m.classList.toggle("barrado", e.barrado(m.dataset.ip)));
   document.getElementById("casa-titulo").textContent = `A Casa · rodada ${n}`;
+  const conf = document.getElementById("confissoes");
+  const falas = r.falas || {};
+  const html = ["red", "blue"].filter((p) => falas[p]).map((p) => {
+    const c = falas[p].custo;
+    const custo = c && c.chamadas ? `${c.segundos.toFixed(1)} s · ${c.tokens} tokens` : c ? "decisão em cache" : "";
+    return `<div class="fala ${p}"><b>${p === "red" ? "Red" : "Blue"} no confessionário</b><span>“${esc(falas[p].texto)}”</span>${custo ? `<i>${custo}</i>` : ""}</div>`;
+  }).join("");
+  if (conf && conf.innerHTML !== html) conf.innerHTML = html;
+  casaEl().classList.toggle("com-falas", !!html);
   let faixa = casaEl().querySelector(".faixa");
   if (r.placar && !faixa) mostrarFaixa(r.placar, false);
   if (!r.placar && faixa) faixa.remove();
@@ -336,7 +380,7 @@ function pop(alvo, texto, classe, dy = -30) {
   // balões seguidos sobem em degraus, para não se empilharem no mesmo lugar
   const agora = Date.now();
   pop.fila = (pop.fila || []).filter((t) => agora - t < 900);
-  d.style.top = y + dy - pop.fila.length * 24 + "px";
+  d.style.top = Math.max(4, y + dy - (pop.fila.length % 3) * 24) + "px";
   pop.fila.push(agora);
   casaEl().appendChild(d);
   const meio = d.offsetWidth / 2, W = casaEl().clientWidth;
@@ -425,6 +469,11 @@ function receber(ev) {
       rodada(ev.rodada).alertas.push(ev);
       if (ev.papel === "red") narrar(ev.rodada, `Wazuh dispara ${ev.regra}${ev.descricao ? " (" + ev.descricao + ")" : ""} contra o Red.`, "var(--blue-team)");
       else if (ev.papel === "benigno") narrar(ev.rodada, `Falso positivo: regra ${ev.regra} contra usuário legítimo.`, "var(--neutro)");
+      break;
+    }
+    case "fala": {
+      const r = rodada(ev.rodada); (r.falas ||= {})[ev.papel] = ev;
+      narrar(ev.rodada, `${ev.papel === "red" ? "Red" : "Blue"} no confessionário: “${ev.texto}”`, ev.papel === "red" ? "var(--red-team)" : "var(--blue-team)");
       break;
     }
     case "bloqueio": {
@@ -692,6 +741,81 @@ addEventListener("resize", agendar);
 
 // ---------- conexão ----------
 const status = document.getElementById("status");
+
+// ---------- replay: toca uma temporada gravada, sem servidor ----------
+const TOCADOR = { eventos: [], i: 0, tocando: false, pulando: false, velocidade: 2, timer: null };
+const MAX_ESPERA_S = 3; // pausas longas (o modelo pensando, a próxima rodada montando) viram no máximo 3 s
+
+function tocarProximo() {
+  clearTimeout(TOCADOR.timer);
+  if (!TOCADOR.tocando) return;
+  if (TOCADOR.i >= TOCADOR.eventos.length) { TOCADOR.tocando = false; atualizarControles(); return; }
+  receber(TOCADOR.eventos[TOCADOR.i++]);
+  atualizarControles();
+  const atual = TOCADOR.eventos[TOCADOR.i - 1], prox = TOCADOR.eventos[TOCADOR.i];
+  const espera = prox ? Math.min(MAX_ESPERA_S, Math.max(0, (prox.relogio ?? 0) - (atual.relogio ?? 0))) : 0;
+  TOCADOR.timer = setTimeout(tocarProximo, (espera / TOCADOR.velocidade) * 1000);
+}
+
+function irPara(indice) {
+  // reconstrói o estado sem efeitos até o ponto pedido e segue tocando dali
+  clearTimeout(TOCADOR.timer);
+  TOCADOR.pulando = true;
+  receber({ tipo: "reinicio" });
+  TOCADOR.i = 0;
+  while (TOCADOR.i < indice) receber(TOCADOR.eventos[TOCADOR.i++]);
+  TOCADOR.pulando = false;
+  tocarProximo();
+}
+
+function atualizarControles() {
+  const botao = document.getElementById("r-tocar");
+  const fim = TOCADOR.i >= TOCADOR.eventos.length;
+  botao.textContent = TOCADOR.tocando ? "❚❚" : fim ? "↺" : "▶";
+  botao.setAttribute("aria-label", TOCADOR.tocando ? "Pausar" : fim ? "Recomeçar" : "Tocar");
+  const sel = document.getElementById("r-rodada");
+  if (S.atual != null && sel.value !== String(S.atual)) sel.value = String(S.atual);
+  status.lastChild.textContent = TOCADOR.tocando ? "replay" : fim ? "replay · fim" : "replay · pausado";
+}
+
+async function carregarReplay(arquivo) {
+  status.lastChild.textContent = "carregando";
+  const texto = await (await fetch("replays/" + encodeURIComponent(arquivo), { cache: "no-cache" })).text();
+  TOCADOR.eventos = texto.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+  const sel = document.getElementById("r-rodada");
+  sel.innerHTML = TOCADOR.eventos.filter((e) => e.tipo === "inicio")
+    .map((e) => `<option value="${e.rodada}">rodada ${e.rodada}</option>`).join("");
+  TOCADOR.tocando = true;
+  irPara(0);
+}
+
+async function iniciarReplay() {
+  document.getElementById("controles").hidden = false;
+  status.classList.add("replay");
+  document.title = "Panthera Darwin · replay";
+  let indice = [];
+  try { indice = await (await fetch("replays/indice.json", { cache: "no-cache" })).json(); } catch (e) { console.error(e); }
+  if (!indice.length) { status.lastChild.textContent = "sem replays"; return; }
+  const pedido = new URLSearchParams(location.search).get("replay");
+  const escolhido = indice.find((r) => r.arquivo === pedido || r.arquivo === pedido + ".jsonl") || indice[0];
+  const sel = document.getElementById("r-temporada");
+  sel.innerHTML = indice.map((r) => `<option value="${esc(r.arquivo)}">${esc(r.titulo)}</option>`).join("");
+  sel.value = escolhido.arquivo;
+  sel.onchange = () => { history.replaceState(null, "", "?replay=" + encodeURIComponent(sel.value.replace(/\.jsonl$/, ""))); carregarReplay(sel.value); };
+  document.getElementById("r-tocar").onclick = () => {
+    if (TOCADOR.i >= TOCADOR.eventos.length) { TOCADOR.tocando = true; irPara(0); return; }
+    TOCADOR.tocando = !TOCADOR.tocando; atualizarControles(); tocarProximo();
+  };
+  const vel = document.getElementById("r-velocidade");
+  TOCADOR.velocidade = +vel.value;
+  vel.onchange = () => { TOCADOR.velocidade = +vel.value; tocarProximo(); };
+  document.getElementById("r-rodada").onchange = (e) => {
+    const alvo = TOCADOR.eventos.findIndex((ev) => ev.tipo === "inicio" && String(ev.rodada) === e.target.value);
+    if (alvo >= 0) { TOCADOR.tocando = true; irPara(alvo); }
+  };
+  await carregarReplay(escolhido.arquivo);
+}
+
 function conectar() {
   const fonte = new EventSource("/eventos");
   fonte.onmessage = (m) => { try { receber(JSON.parse(m.data)); } catch (e) { console.error(e); } };
@@ -699,10 +823,11 @@ function conectar() {
   fonte.onerror = () => { status.classList.remove("vivo"); status.lastChild.textContent = "reconectando"; };
 }
 setInterval(() => {
+  if (REPLAY) return;
   if (status.classList.contains("vivo") && S.ultimoEvento && Date.now() - S.ultimoEvento > 30000) status.lastChild.textContent = "ao vivo · parado";
   else if (status.classList.contains("vivo")) status.lastChild.textContent = "ao vivo";
 }, 2000);
-conectar();
+if (REPLAY) iniciarReplay(); else conectar();
 </script>
 </body>
 </html>

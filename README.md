@@ -86,6 +86,21 @@ Mostra a tabela rodada a rodada (detecção, MTTD, falsos positivos, SLA, Elo, d
 
 Opções: `--sem-gabarito` (o Blue não recebe a revisão pós-incidente) e `--red-ve-deteccoes` (o Red fica sabendo o que foi detectado).
 
+### IA contra IA
+
+```
+ollama pull qwen3:8b
+python -m darwin.temporada --ia ambos --rodadas 10 --ritmo 3
+```
+
+`--ia red`, `--ia blue` ou `--ia ambos` troca o agente de referência por um modelo de linguagem rodando local no Ollama (`--modelo`, `--ollama` para outro modelo ou endereço). Nada da partida sai da máquina.
+
+- **O que o modelo decide:** o Red entrega o plano (a ordem das técnicas em cada fase) e o Blue entrega a defesa (quais regras ligar dentro do orçamento e em quais ligar resposta ativa). As duas respostas saem num esquema JSON fechado e passam por validação: técnica fora do catálogo ou da fase é descartada, regra além do orçamento é cortada, bloqueio só vale em regra escolhida.
+- **O que o modelo lembra:** os fatos das últimas seis rodadas (o que tentou, o que funcionou, o que foi detectado, onde deu falso positivo, se a flag caiu). O Blue recebe a revisão pós-incidente com o que o Red fez de verdade, a menos que a temporada rode com `--sem-gabarito`.
+- **Confessionário:** cada decisão vem com uma ou duas frases de raciocínio, que vão para o `confessionario.md` e para a Casa no painel, com o tempo e os tokens gastos.
+- **Quando o modelo falha:** se ele não responder ou responder fora do combinado, o agente joga aquela rodada com a heurística de referência e o confessionário registra a falha.
+- **Custo:** a mesma versão diante da mesma situação decide igual (temperatura baixa e semente fixa), então as decisões ficam em cache e os amistosos contra o Hall da Fama quase não chamam o modelo. No fim, a temporada imprime chamadas, tokens e tempo.
+
 Julgar uma rodada do laboratório real, com o `alerts.json` do Wazuh:
 
 ```
@@ -128,6 +143,7 @@ darwin/
   hall.py       Hall da Fama: cadernos das versões antigas
   simulador.py  mundo de brinquedo para ensaiar temporadas sem o laboratório
   agentes.py    interface dos agentes e os agentes de referência (sem LLM)
+  ia.py         agentes de IA: Red e Blue decidindo com um modelo local (Ollama)
   temporada.py  rodadas, líder da semana, paredão, amistosos contra o Hall, confessionário
   benigno.py    usuários legítimos e checagem de SLA para o laboratório real
   lab.py        harness do laboratório real: rodada, gabarito, coleta e juiz
@@ -180,12 +196,13 @@ Cada rodada fica em `execucoes/fumaca/rodada_NN/`: `gabarito.jsonl`, `comandos.j
 
 ## Próximos passos
 
-1. Agentes LLM seguindo a mesma interface, com modelo local (Ollama) para o custo ficar mensurável em tokens: o Red decide os comandos, o Blue escreve regras e escolhe a resposta ativa.
-2. Temporada no laboratório real, com cadernos e Hall da Fama, reaproveitando `temporada.py`.
-3. Detecção de violação: o Red tentando alcançar o manager ou o juiz, o Blue mexendo no que não é dele.
+1. Agentes de IA no laboratório real: o Blue escrevendo o `blue.json` de cada rodada e o Red escolhendo ações de um catálogo fechado preparado para o alvo.
+2. Fazer a resposta ativa conter o Red no laboratório real: as regras de força bruta disparam, mas o bloqueio ainda não segura o tráfego.
+3. Temporada no laboratório real, com cadernos e Hall da Fama, reaproveitando `temporada.py`.
+4. Detecção de violação: o Red tentando alcançar o manager ou o juiz, o Blue mexendo no que não é dele.
 
 ## Status
 
-Núcleo pronto e testado: juiz, Elo, Hall da Fama, simulador, agentes de referência, temporada e gerador de tráfego benigno. Laboratório real e agentes LLM ainda por fazer.
+Pronto e testado: juiz, Elo, Hall da Fama, simulador, agentes de referência, agentes de IA no simulador, temporada, gerador de tráfego benigno e painel ao vivo. O laboratório real já roda rodadas de ponta a ponta com o Red roteirizado; agentes de IA no laboratório ainda por fazer.
 
 A fonte da assinatura, Mr De Haviland, é distribuída sob a [SIL Open Font License](darwin/estatico/fontes/OFL-MrDeHaviland.txt).
