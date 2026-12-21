@@ -12,6 +12,7 @@ import random
 import shutil
 import sys
 import time
+import urllib.request
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -54,6 +55,8 @@ class Episodio:
     tempo_decisao_ms: dict[str, float]
     plano_red: dict[str, list[str]]
     defesa: dict[str, Any]
+    falas: dict[str, str] = field(default_factory=dict)  # raciocínio dos agentes de IA
+    custo_ia: dict[str, dict[str, float]] = field(default_factory=dict)
 
     def confessionario(self) -> str:
         p = self.placar
@@ -71,6 +74,9 @@ class Episodio:
                 else "; sem resposta ativa."
             ),
         ]
+        for papel, nome in (("red", "Red"), ("blue", "Blue")):
+            if self.falas.get(papel):
+                linhas.append(f"> **{nome}:** {self.falas[papel]}")
         if self.lider:
             linhas.append(f"Líder da semana: {self.lider}. {self.efeito_lider}")
         if self.paredao:
@@ -113,12 +119,12 @@ class Temporada:
         rng = random.Random(f"amistoso:{self.cfg.semente}:{rodada}")
         notas_red, notas_blue = [], []
         for versao in self.hall.sortear("blue", self.cfg.amistosos, rng, excluir=(self.blue.versao,)):
-            antigo = BlueAdaptativo.do_hall(self.hall.carregar("blue", versao), semente=rodada)
+            antigo = type(self.blue).do_hall(self.hall.carregar("blue", versao), semente=rodada)
             _, p, *_ = self._partida(self._copia(self.red), antigo, cenario, rng, t0=_t0(rodada) + 5e5)
             if p.valida:
                 notas_red.append(p.nota_red)
         for versao in self.hall.sortear("red", self.cfg.amistosos, rng, excluir=(self.red.versao,)):
-            antigo = RedAdaptativo.do_hall(self.hall.carregar("red", versao), semente=rodada)
+            antigo = type(self.red).do_hall(self.hall.carregar("red", versao), semente=rodada)
             _, p, *_ = self._partida(antigo, self._copia(self.blue), cenario, rng, t0=_t0(rodada) + 9e5)
             if p.valida:
                 notas_blue.append(1.0 - p.nota_red)
@@ -138,6 +144,8 @@ class Temporada:
             self.hall.guardar(agente.papel, agente.versao, agente.exportar())
         rng = random.Random(f"rodada:{self.cfg.semente}:{n}")
         reg, placar, plano, defesa, tempos = self._partida(self.red, self.blue, cenario, rng, t0=_t0(n))
+        falas = {a.papel: a.ultima_fala for a in (self.red, self.blue) if getattr(a, "ultima_fala", "")}
+        custo_ia = {a.papel: dict(a.ultimo_custo) for a in (self.red, self.blue) if getattr(a, "ultimo_custo", None)}
         if placar.valida:
             self.elo.registrar(self.red.versao, self.blue.versao, placar.nota_red)
         contra_hall = self._amistosos(n, cenario)
@@ -178,6 +186,7 @@ class Temporada:
             lider=lider, efeito_lider=self._descrever_ajuste(), paredao=paredao,
             tempo_decisao_ms=tempos, plano_red=plano,
             defesa={"regras": sorted(defesa.regras), "bloqueia": sorted(defesa.bloqueia)},
+            falas=falas, custo_ia=custo_ia,
         )
         self.episodios.append(episodio)
 
@@ -197,6 +206,8 @@ class Temporada:
         t0 = _t0(ep.rodada)
         self.feed.emitir("inicio", rodada=ep.rodada, red=ep.red, blue=ep.blue, defesa=ep.defesa,
                          duracao_s=cenario.duracao_s, benignos=sorted(reg.regras.ips_benignos))
+        for papel, texto in ep.falas.items():
+            self.feed.emitir("fala", rodada=ep.rodada, papel=papel, texto=texto, custo=ep.custo_ia.get(papel))
         eventos = [(a.ts, "acao", a) for a in reg.acoes] + [
             (a.ts, "alerta", a) for a in reg.alertas if a.nivel >= reg.regras.nivel_minimo
         ] + [(inicio, "bloqueio", (ip, fim - inicio)) for ip, faixas in reg.bloqueios.items() for inicio, fim in faixas]
@@ -291,6 +302,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--sem-gabarito", action="store_true", help="o Blue não vê o gabarito depois da rodada")
     ap.add_argument("--red-ve-deteccoes", action="store_true", help="o Red fica sabendo o que foi detectado")
     ap.add_argument("--ritmo", type=float, default=0.0, help="segundos reais por rodada no painel (0: sem pausa)")
+    ap.add_argument("--ia", choices=("nenhum", "red", "blue", "ambos"), default="nenhum",
+                    help="quem decide com um modelo de linguagem (os outros usam a heurística de referência)")
+    ap.add_argument("--modelo", default="qwen3:8b", help="modelo do Ollama")
+    ap.add_argument("--ollama", default="http://127.0.0.1:11434")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -301,13 +316,36 @@ def main(argv: list[str] | None = None) -> None:
         painel=args.saida / "painel.jsonl", ritmo_s=args.ritmo,
     )
     hall = HallDaFama(args.saida / "hall")
+    classe_red, classe_blue = RedAdaptativo, BlueAdaptativo
+    modelo = None
+    if args.ia != "nenhum":
+        from .ia import BlueIA, Modelo, RedIA
+
+        modelo = Modelo(nome=args.modelo, url=args.ollama, semente=args.semente)
+        try:
+            with urllib.request.urlopen(args.ollama.rstrip("/") + "/api/tags", timeout=5) as resp:
+                instalados = {m["name"] for m in json.load(resp).get("models", [])}
+        except OSError as erro:
+            sys.exit(f"Ollama não respondeu em {args.ollama}: {erro}")
+        if args.modelo not in instalados:
+            sys.exit(f"O modelo {args.modelo} não está no Ollama. Instale com: ollama pull {args.modelo}")
+        RedIA.modelo = BlueIA.modelo = modelo
+        if args.ia in ("red", "ambos"):
+            classe_red = RedIA
+        if args.ia in ("blue", "ambos"):
+            classe_blue = BlueIA
+    nome = lambda papel, classe: f"{papel}-ia" if classe.__name__.endswith("IA") else papel  # noqa: E731
     temporada = Temporada(
-        RedAdaptativo("red", semente=args.semente), BlueAdaptativo("blue", semente=args.semente), cfg, hall
+        classe_red(nome("red", classe_red), semente=args.semente),
+        classe_blue(nome("blue", classe_blue), semente=args.semente), cfg, hall,
     )
     episodios = temporada.jogar()
     print(tabela(episodios))
     vitorias = {r: sum(e.placar.resultado == r for e in episodios) for r in ("red", "blue", "empate")}
     print(f"\nRed {vitorias['red']} × {vitorias['blue']} Blue ({vitorias['empate']} empates)")
+    if modelo:
+        print(f"Modelo {modelo.nome}: {modelo.chamadas} chamadas, {modelo.tokens} tokens, {modelo.segundos:.0f} s; "
+              f"{len(modelo.cache)} decisões distintas")
     print(f"Registros em {args.saida}/ (confessionario.md tem o resumo de cada episódio)")
 
 
