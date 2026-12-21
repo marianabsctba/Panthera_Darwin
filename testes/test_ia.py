@@ -6,7 +6,7 @@ from pathlib import Path
 from darwin.agentes import RelatorioRed
 from darwin.formatos import AcaoRed
 from darwin.hall import HallDaFama
-from darwin.ia import MEMORIA, BlueIA, Modelo, RedIA
+from darwin.ia import MEMORIA, BlueIA, ErroModelo, Modelo, RedIA
 from darwin.simulador import FASES, por_fase
 from darwin.temporada import Config, Temporada
 
@@ -63,6 +63,31 @@ class TestIA(unittest.TestCase):
         self.assertTrue(defesa.regras)
         self.assertIn("heurística", blue.ultima_fala)
         self.assertEqual(len(chamadas), 2)  # tenta de novo uma vez antes de desistir
+
+    def test_servidor_caido_tenta_de_novo_antes_de_desistir(self):
+        tentativas = []
+
+        def enviar(corpo):
+            tentativas.append(1)
+            if len(tentativas) < 3:
+                raise ErroModelo("HTTP Error 500")
+            return {"message": {"content": json.dumps({"raciocinio": "voltei", "regras": ["T1110"], "bloqueia": []})}}
+
+        esperas = []
+        BlueIA.modelo = Modelo(enviar=enviar, dormir=esperas.append)
+        blue = BlueIA("blue-ia")
+        self.assertEqual(blue.defender(3).regras, frozenset({"T1110"}))
+        self.assertEqual(blue.ultima_fala, "voltei")
+        self.assertEqual(esperas, [3.0, 10.0])
+
+    def test_servidor_que_nao_volta_cai_na_heuristica(self):
+        def enviar(corpo):
+            raise ErroModelo("HTTP Error 500")
+
+        BlueIA.modelo = Modelo(enviar=enviar, dormir=lambda s: None)
+        blue = BlueIA("blue-ia")
+        self.assertTrue(blue.defender(3).regras)
+        self.assertIn("heurística", blue.ultima_fala)
 
     def test_mesma_situacao_nao_chama_o_modelo_de_novo(self):
         modelo, chamadas = falso({"raciocinio": "x", "regras": ["T1110"], "bloqueia": []})

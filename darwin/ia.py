@@ -61,12 +61,25 @@ class Modelo:
     semente: int = 0
     timeout_s: float = 300.0
     enviar: Callable[[dict[str, Any]], dict[str, Any]] | None = None  # para testes
+    esperas_s: tuple[float, ...] = (3.0, 10.0, 30.0)  # o Ollama reinicia o processo do modelo quando ele cai
+    dormir: Callable[[float], None] = time.sleep
     cache: dict[str, dict[str, Any]] = field(default_factory=dict)
     chamadas: int = 0
     tokens: int = 0
     segundos: float = 0.0
 
     def _post(self, corpo: dict[str, Any]) -> dict[str, Any]:
+        """Envia com novas tentativas: erro de servidor ou conexão costuma ser o modelo reiniciando."""
+        for espera in (*self.esperas_s, None):
+            try:
+                return self._post_uma_vez(corpo)
+            except ErroModelo:
+                if espera is None:
+                    raise
+                self.dormir(espera)
+        raise AssertionError("inalcançável")
+
+    def _post_uma_vez(self, corpo: dict[str, Any]) -> dict[str, Any]:
         if self.enviar:
             return self.enviar(corpo)
         req = urllib.request.Request(
